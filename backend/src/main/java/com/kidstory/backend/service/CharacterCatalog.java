@@ -3,7 +3,10 @@ package com.kidstory.backend.service;
 import com.kidstory.backend.exception.FieldValidationException;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -11,6 +14,23 @@ import java.util.stream.Stream;
  * görsel tanım metninde kullanılır. Korkutucu veya karmaşık görünüm seçeneği bilerek yoktur.
  */
 public final class CharacterCatalog {
+
+    private static final Locale TR = Locale.forLanguageTag("tr");
+    // Sıra önemli: daha özel anahtar önce gelir ("ayıcık" "ayı"dan önce)
+    private static final Map<String, String> FILES = new LinkedHashMap<>();
+    static {
+        FILES.put("tavşan", "tavsan.webp");
+        FILES.put("aslan", "aslan.webp");
+        FILES.put("fil", "fil.webp");
+        FILES.put("kedi", "kedi.webp");
+        FILES.put("köpek", "kopek.webp");
+        FILES.put("ayı", "ayi.webp");
+        FILES.put("tilki", "tilki.webp");
+        FILES.put("penguen", "penguen.webp");
+        FILES.put("baykuş", "baykus.webp");
+        FILES.put("dinozor", "dinozor.webp");
+        FILES.put("robot", "robot.svg");
+    }
 
     private CharacterCatalog() {
     }
@@ -132,6 +152,22 @@ public final class CharacterCatalog {
         } catch (IllegalArgumentException e) {
             throw new FieldValidationException(field, "Geçersiz seçim");
         }
+    }
+
+    /** Türün hazır kahraman resmi (static/img/heroes içindeki dosya adı); eşleşme yoksa null. */
+    public static String heroArt(String species) {
+        if (species == null || species.isBlank()) {
+            return null;
+        }
+        String s = species.toLowerCase(TR);
+        for (Map.Entry<String, String> e : FILES.entrySet()) {
+            for (String word : s.split("\\s+")) {
+                if (word.startsWith(e.getKey())) {
+                    return e.getValue();
+                }
+            }
+        }
+        return null;
     }
 
     /** Görsel üretimde kullanılacak İngilizce karakter tanımı. Stil ifadesi üretim aşamasında eklenir. */

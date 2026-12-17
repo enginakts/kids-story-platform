@@ -1,0 +1,88 @@
+import { useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { CircleCheck } from 'lucide-react-native';
+import { changePassword } from '../../api/account';
+import Button from '../../components/Button';
+import EmptyState from '../../components/EmptyState';
+import FormError from '../../components/FormError';
+import Screen from '../../components/Screen';
+import ScreenHeader from '../../components/ScreenHeader';
+import TextField, { type TextFieldRef } from '../../components/TextField';
+import { useSubmit } from '../../hooks/useSubmit';
+import type { RootStackParamList } from '../../navigation/types';
+import { colors, spacing } from '../../theme';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'ChangePassword'>;
+
+export default function ChangePasswordScreen({ navigation }: Props) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [done, setDone] = useState(false);
+  const { loading, errors, formError, submit } = useSubmit();
+  const nextRef = useRef<TextFieldRef>(null);
+
+  const save = () =>
+    submit(
+      {
+        currentPassword: current ? undefined : 'Mevcut parolanızı yazın',
+        newPassword:
+          next.length < 8 || next.length > 72
+            ? 'Yeni parola 8-72 karakter olmalıdır'
+            : undefined,
+      },
+      async () => {
+        await changePassword(current, next);
+        setDone(true);
+      },
+    );
+
+  return (
+    <Screen keyboard>
+      <ScreenHeader
+        title="Parola değiştir"
+        onBack={() => navigation.goBack()}
+      />
+      {done ? (
+        <EmptyState
+          icon={<CircleCheck size={28} color={colors.success} />}
+          title="Parolanız değişti"
+          text="Bu telefonda oturumunuz açık kalır; diğer telefonlarda yeniden giriş yapmanız gerekir."
+          action={<Button title="Tamam" onPress={() => navigation.goBack()} />}
+        />
+      ) : (
+        <View style={styles.form}>
+          <TextField
+            label="Mevcut parola"
+            value={current}
+            onChangeText={setCurrent}
+            error={errors.currentPassword}
+            hint="Hatırlamıyorsanız çıkış yapıp giriş ekranındaki “Parolamı unuttum” bağlantısını kullanın."
+            password
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="next"
+            onSubmitEditing={() => nextRef.current?.focus()}
+          />
+          <TextField
+            ref={nextRef}
+            label="Yeni parola"
+            value={next}
+            onChangeText={setNext}
+            error={errors.newPassword}
+            hint="8-72 karakter."
+            password
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="done"
+            onSubmitEditing={save}
+          />
+          <FormError message={formError} />
+          <Button title="Parolayı değiştir" loading={loading} onPress={save} />
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({ form: { gap: spacing.md } });

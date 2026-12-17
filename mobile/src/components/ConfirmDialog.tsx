@@ -1,0 +1,97 @@
+import type { ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { colors, radius, spacing, type } from '../theme';
+import Button from './Button';
+import FormError from './FormError';
+
+type Props = {
+  visible: boolean;
+  title: string;
+  text: string;
+  confirmLabel: string;
+  loading?: boolean;
+  error?: string | null;
+  onConfirm: () => void;
+  onCancel: () => void;
+  variant?: 'danger' | 'primary';
+  /** Metnin altındaki ek içerik (ör. ad alanı). */
+  children?: ReactNode;
+};
+
+/** Geri alınması zor işlemler için onay. (Alert.alert web önizlemesinde çalışmadığı için kendi penceremiz.) */
+export default function ConfirmDialog({
+  visible,
+  title,
+  text,
+  confirmLabel,
+  loading = false,
+  error,
+  onConfirm,
+  onCancel,
+  variant = 'danger',
+  children,
+}: Props) {
+  const cancel = () => {
+    if (!loading) onCancel();
+  };
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={cancel}
+    >
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
+        <View style={styles.card} accessibilityViewIsModal>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          <Text style={styles.text}>{text}</Text>
+          {children}
+          <FormError message={error} />
+          <View style={styles.actions}>
+            <Button
+              variant={variant}
+              title={confirmLabel}
+              loading={loading}
+              onPress={onConfirm}
+            />
+            <Button
+              variant="secondary"
+              title="Vazgeç"
+              disabled={loading}
+              onPress={cancel}
+            />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+    backgroundColor: colors.backdrop,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 420,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  title: { ...type.heading, color: colors.ink },
+  text: { ...type.body, color: colors.inkMuted },
+  actions: { gap: spacing.sm, marginTop: spacing.sm },
+});

@@ -1,0 +1,162 @@
+import { Text, TextInput } from 'react-native';
+import ReactTestRenderer, {
+  act,
+  type ReactTestRenderer as Renderer,
+} from 'react-test-renderer';
+import type { Child } from '../src/api/children';
+import ChildFormScreen from '../src/screens/children/ChildFormScreen';
+import ChildrenScreen from '../src/screens/children/ChildrenScreen';
+
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ navigate: mockNavigate }),
+  useFocusEffect: (effect: () => void) =>
+    require('react').useEffect(effect, [effect]),
+}));
+
+const ada: Child = {
+  id: 7,
+  name: 'Ada',
+  age: 5,
+  gender: 'F',
+  favoriteAnimals: 'Kedi',
+  favoriteColors: null,
+  specialInterests: null,
+  bedtimeHour: '20:15:00',
+};
+
+const reply = (status: number, body?: unknown) => ({
+  ok: status < 400,
+  status,
+  json: async () => body,
+  text: async () => (body === undefined ? '' : JSON.stringify(body)),
+});
+const fetchMock = jest.fn();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+});
+
+async function render(element: React.ReactElement) {
+  let tree!: Renderer;
+  await act(async () => {
+    tree = ReactTestRenderer.create(element);
+  });
+  return tree;
+}
+
+const press = (tree: Renderer, label: string) =>
+  act(async () => {
+    tree.root
+      .find(
+        n =>
+          n.props.accessibilityLabel === label &&
+          typeof n.props.onPress === 'function',
+      )
+      .props.onPress();
+  });
+const type = (tree: Renderer, label: string, text: string) =>
+  act(async () => {
+    tree.root
+      .findAllByType(TextInput)
+      .find(n => n.props.accessibilityLabel === label)!
+      .props.onChangeText(text);
+  });
+const shown = (tree: Renderer) =>
+  tree.root
+    .findAllByType(Text)
+    .map(n => [n.props.children].flat().join(''))
+    .join('\n');
+
+function form(child?: Child) {
+  const goBack = jest.fn();
+  const props = {
+    navigation: { goBack },
+    route: { params: child ? { child } : undefined },
+  } as unknown as React.ComponentProps<typeof ChildFormScreen>;
+  return { goBack, element: <ChildFormScreen {...props} /> };
+}
+
+test('liste: profiller gelir, karta basınca düzenleme açılır', async () => {
+  fetchMock.mockResolvedValue(reply(200, [ada]));
+  const tree = await render(<ChildrenScreen />);
+  await press(tree, 'Ada, 5 yaş · Uyku saati 20:15');
+  expect(mockNavigate).toHaveBeenCalledWith('ChildForm', { child: ada });
+});
+
+test('liste: yüklenemezse hata, tekrar denenince boş durum görünür', async () => {
+  fetchMock
+    .mockRejectedValueOnce(new Error('ağ yok'))
+    .mockResolvedValueOnce(reply(200, []));
+  const tree = await render(<ChildrenScreen />);
+  expect(shown(tree)).toContain('Sunucuya ulaşılamadı');
+  await press(tree, 'Tekrar dene');
+  expect(shown(tree)).toContain('Henüz çocuk eklemediniz');
+});
+
+test('ekleme: zorunlu alanlar denetlenir, geçerli form gönderilir', async () => {
+  const { goBack, element } = form();
+  const tree = await render(element);
+  await press(tree, 'Ekle');
+  expect(shown(tree)).toContain('Takma ad zorunludur');
+  expect(shown(tree)).toContain('Yaş zorunludur');
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  fetchMock.mockResolvedValue(reply(201, ada));
+  await type(tree, 'Takma ad', ' Ada ');
+  await press(tree, 'Yaş: 5');
+  await press(tree, 'Ekle');
+  const [url, init] = fetchMock.mock.calls[0];
+  expect([url.endsWith('/api/v1/children'), init.method]).toEqual([
+    true,
+    'POST',
+  ]);
+  expect(JSON.parse(init.body)).toMatchObject({
+    name: 'Ada',
+    age: 5,
+    favoriteAnimals: null,
+    bedtimeHour: '20:30',
+  });
+  expect(goBack).toHaveBeenCalled();
+});
+
+test('düzenleme: sunucunun alan hatası gösterilir; cinsiyet ve özel saat korunur', async () => {
+  const { goBack, element } = form(ada);
+  const tree = await render(element);
+  fetchMock.mockResolvedValue(
+    reply(400, {
+      detail: 'Geçersiz',
+      errors: { favoriteAnimals: 'Uygun değil' },
+    }),
+  );
+  await press(tree, 'Kaydet');
+  const [url, init] = fetchMock.mock.calls[0];
+  expect([url.endsWith('/api/v1/children/7'), init.method]).toEqual([
+    true,
+    'PUT',
+  ]);
+  expect(JSON.parse(init.body)).toMatchObject({
+    gender: 'F',
+    bedtimeHour: '20:15',
+  });
+  expect(shown(tree)).toContain('Uygun değil');
+  expect(goBack).not.toHaveBeenCalled();
+});
+
+test('kaldırma: onaylanmadan istek gitmez', async () => {
+  const { goBack, element } = form(ada);
+  const tree = await render(element);
+  await press(tree, 'Profili kaldır');
+  expect(fetchMock).not.toHaveBeenCalled();
+  fetchMock.mockResolvedValue(reply(204));
+  const buttons = tree.root.findAll(
+    n =>
+      n.props.accessibilityLabel === 'Profili kaldır' &&
+      typeof n.props.onPress === 'function',
+  );
+  await act(async () => buttons[buttons.length - 1].props.onPress());
+  expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+  expect(goBack).toHaveBeenCalled();
+});

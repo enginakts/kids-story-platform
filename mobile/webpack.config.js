@@ -57,7 +57,7 @@ module.exports = {
     hot: true,
     historyApiFallback: true,
     client: { overlay: { warnings: false } },
-    // Backend'e giden istekler aynı kökten geçer: CORS gerekmez
-    proxy: [{ context: ['/api'], target: 'http://localhost:8080' }],
+    // Backend'e giden istekler aynı kökten geçer: CORS gerekmez (/img, /library: karakter ve mekân resimleri)
+    proxy: [{ context: ['/api', '/img', '/library'], target: 'http://localhost:8080' }],
   },
 };

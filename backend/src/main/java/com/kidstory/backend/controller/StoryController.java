@@ -4,6 +4,7 @@ import com.kidstory.backend.dto.StoryDetailResponse;
 import com.kidstory.backend.dto.StoryOptionsResponse;
 import com.kidstory.backend.dto.StoryRequest;
 import com.kidstory.backend.dto.StorySummaryResponse;
+import com.kidstory.backend.dto.StoryTitleRequest;
 import com.kidstory.backend.service.StoryAudioService;
 import com.kidstory.backend.service.StoryImageService;
 import com.kidstory.backend.service.StoryService;
@@ -42,6 +43,13 @@ public class StoryController {
         return service.list(parentId(jwt));
     }
 
+    /** "Son üretilen": kaydedilmemiş, süresi dolmamış en yeni masal (liste yalnızca kaydedilenleri döner). Yoksa 204. */
+    @GetMapping("/latest")
+    ResponseEntity<StorySummaryResponse> latest(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Long childId) {
+        return service.latestUnsaved(parentId(jwt), childId).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/options")
     StoryOptionsResponse options() {
         return StoryOptionsResponse.create();
@@ -50,6 +58,26 @@ public class StoryController {
     @GetMapping("/{id}")
     StoryDetailResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return service.get(parentId(jwt), id);
+    }
+
+    /** Geçici masalı kaydeder; başlık isteğe bağlıdır (gövde boş olabilir). */
+    @PostMapping("/{id}/save")
+    StorySummaryResponse save(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                              @RequestBody(required = false) StoryTitleRequest request) {
+        return service.save(parentId(jwt), id, request == null ? null : request.title());
+    }
+
+    /** "Kaydetme": geçici masalı dosyalarıyla siler. Kaydedilmiş masalda 409. */
+    @PostMapping("/{id}/discard")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void discard(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        service.discard(parentId(jwt), id);
+    }
+
+    @PutMapping("/{id}/title")
+    StorySummaryResponse rename(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id, @RequestBody StoryTitleRequest request) {
+        service.rename(parentId(jwt), id, request.title());
+        return service.get(parentId(jwt), id).story();
     }
 
     /** Sahne sesi (MP3). Range istekleri desteklenir; yalnızca masalın sahibi indirebilir. */

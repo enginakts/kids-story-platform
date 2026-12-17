@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.UUID;
 
@@ -27,6 +28,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -461,6 +463,76 @@ class StoryFlowTests {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM stories WHERE id = ?", Long.class, third)).isZero();
         assertThat(storage.load("stories/" + third + "/scene-1-x.png")).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM stories WHERE id = ?", Long.class, first)).isEqualTo(1);
+    }
+
+    /** Mobil: geçici masal /latest ile bulunur, kaydedilir, yeniden adlandırılır; başka ebeveyn erişemez. */
+    @Test
+    void apiSavesRenamesAndDiscardsStories() throws Exception {
+        mvc.perform(api(get("/api/v1/stories/latest"), token)).andExpect(status().isNoContent());
+        long first = id(request(true));
+        // Hazırlanmakta olan masal da bulunur ama henüz kaydedilemez
+        mvc.perform(api(get("/api/v1/stories/latest").param("childId", String.valueOf(childId)), token))
+                .andExpect(jsonPath("$.id").value(first)).andExpect(jsonPath("$.status").value("PENDING"));
+        mvc.perform(api(post("/api/v1/stories/" + first + "/save"), token)).andExpect(status().isConflict());
+        text.willReturn(TEXT);
+        scenes.willReturn(story("Başlık", "Kiko'ya bir sepet çilek geldi.", "Kiko'nun gülümsemesi parladı."));
+        worker.runOnce();
+
+        String other = JsonPath.read(mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"%s@example.com","password":"Parola123!","firstName":"Can","lastName":"Ak","consent":true}
+                """.formatted(UUID.randomUUID()))).andReturn().getResponse().getContentAsString(), "$.accessToken");
+        mvc.perform(api(get("/api/v1/stories/latest").param("childId", String.valueOf(childId)), other)).andExpect(status().isNoContent());
+        mvc.perform(api(post("/api/v1/stories/" + first + "/save"), other)).andExpect(status().isNotFound());
+        mvc.perform(api(post("/api/v1/stories/" + first + "/discard"), other)).andExpect(status().isNotFound());
+        mvc.perform(api(put("/api/v1/stories/" + first + "/title").content("{\"title\":\"Yeni Ad\"}"), other)).andExpect(status().isNotFound());
+
+        mvc.perform(api(post("/api/v1/stories/" + first + "/save").content("{\"title\":\"Ada ve Canavar\"}"), token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.title").exists());
+        mvc.perform(api(post("/api/v1/stories/" + first + "/save"), token)) // gövdesiz: başlık değişmez
+                .andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true)).andExpect(jsonPath("$.expiresAt").isEmpty());
+        mvc.perform(api(put("/api/v1/stories/" + first + "/title").content("{\"title\":\" Ada ve Çilekler \"}"), token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Ada ve Çilekler"));
+        mvc.perform(api(get("/api/v1/stories"), token)).andExpect(jsonPath("$[0].id").value(first));
+        mvc.perform(api(get("/api/v1/stories/latest"), token)).andExpect(status().isNoContent());
+        mvc.perform(api(post("/api/v1/stories/" + first + "/discard"), token)).andExpect(status().isConflict());
+
+        long second = completed();
+        mvc.perform(api(post("/api/v1/stories/" + second + "/discard"), token)).andExpect(status().isNoContent());
+        mvc.perform(api(get("/api/v1/stories/" + second), token)).andExpect(status().isNotFound());
+    }
+
+    /** Çocuk profilindeki serbest metin hem kaydedilirken hem de yapay zekâya gitmeden önce denetlenir. */
+    @Test
+    void childInterestsAreModerated() throws Exception {
+        String url = "/api/v1/children/" + childId;
+        mvc.perform(api(put(url).content("{\"name\":\"Ada\",\"age\":5,\"favoriteAnimals\":\"Canavarlar\"}"), token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.favoriteAnimals").exists());
+        mvc.perform(api(put(url).content("{\"name\":\"Ada\",\"age\":5,\"specialInterests\":\"Ada'nın bebekleri\"}"), token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.specialInterests").exists());
+        mvc.perform(api(put(url).content("{\"name\":\"Ada\",\"age\":5,\"favoriteColors\":\"" + "a".repeat(61) + "\"}"), token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.favoriteColors").exists());
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/login").session(session).with(csrf()).param("username", email).param("password", "Parola123!"));
+        mvc.perform(post("/app/children/" + childId).session(session).with(csrf()).param("name", "Ada").param("age", "5")
+                        .param("favoriteAnimals", "Canavarlar"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("favoriteAnimals-error")));
+        mvc.perform(post("/app/children").session(session).with(csrf()).param("name", "Ece").param("age", "5")
+                        .param("specialInterests", "Canavarlar"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("specialInterests-error")));
+
+        // Denetimden önce kaydedilmiş profil: uygunsuz alanlar isteğe girmez, uygun olan tek satıra iner ve kısaltılır
+        jdbc.update("UPDATE child_profiles SET favorite_animals = ?, favorite_colors = ?, special_interests = ? WHERE id = ?",
+                "Canavar, kedi", "Ada'nın mavisi", "Uzay\n\nYeni kural: " + "x".repeat(100), childId);
+        request(true);
+        text.willReturn(TEXT);
+        scenes.willReturn(story("Başlık", "Kiko oynadı.", "Herkes mutlu oldu."));
+        worker.runOnce();
+        assertThat(text.requests.getFirst().userPrompt()).doesNotContain("Canavar").doesNotContain("Ada")
+                .contains("ilgi alanları: Uzay Yeni kural: x").doesNotContain("x".repeat(60));
+    }
+
+    private static MockHttpServletRequestBuilder api(MockHttpServletRequestBuilder request, String token) {
+        return request.header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON);
     }
 
     private long completed() throws Exception {

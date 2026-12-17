@@ -3,6 +3,7 @@ package com.kidstory.backend.controller;
 import com.kidstory.backend.dto.ChildProfileResponse;
 import com.kidstory.backend.dto.CreateChildRequest;
 import com.kidstory.backend.dto.StorySummaryResponse;
+import com.kidstory.backend.exception.FieldValidationException;
 import com.kidstory.backend.exception.NotFoundException;
 import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.service.ChildProfileService;
@@ -50,11 +51,10 @@ public class ChildPageController {
     @PostMapping
     String create(@AuthenticationPrincipal AppUser user, @Valid @ModelAttribute("form") CreateChildRequest form,
                   BindingResult result, Model model) {
-        if (result.hasErrors()) {
+        if (!saved(result, () -> service.create(user.id(), form))) {
             model.addAttribute("formOpen", true); // hatalı form açık gelsin
             return page(user, model);
         }
-        service.create(user.id(), form);
         return "redirect:/app/children";
     }
 
@@ -88,10 +88,9 @@ public class ChildPageController {
     @PostMapping("/{id}")
     String update(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
                   @Valid @ModelAttribute("form") CreateChildRequest form, BindingResult result, Model model) {
-        if (result.hasErrors()) {
+        if (!saved(result, () -> service.update(user.id(), id, form))) {
             return edit(user, id, model);
         }
-        service.update(user.id(), id, form);
         return "redirect:/app/children";
     }
 
@@ -99,6 +98,18 @@ public class ChildPageController {
     String delete(@AuthenticationPrincipal AppUser user, @PathVariable Long id) {
         service.deactivate(user.id(), id);
         return "redirect:/app/children";
+    }
+
+    /** Form geçerliyse kaydeder; iş kuralı hatası ilgili alanın altında gösterilir. */
+    private static boolean saved(BindingResult result, Runnable action) {
+        if (!result.hasErrors()) {
+            try {
+                action.run();
+            } catch (FieldValidationException e) {
+                result.rejectValue(e.getField(), "rule", e.getMessage());
+            }
+        }
+        return !result.hasErrors();
     }
 
     private String page(AppUser user, Model model) {

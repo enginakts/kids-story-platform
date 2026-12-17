@@ -67,6 +67,7 @@ class CharacterFlowTests {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[*].name", hasItem(name)))
                     .andExpect(jsonPath("$[0].systemPreset").value(true))
+                    .andExpect(jsonPath("$[0].artUrl").value(org.hamcrest.Matchers.startsWith("/img/heroes/")))
                     .andExpect(jsonPath("$[0].visualAnchorTokens").doesNotExist());
         }
         mvc.perform(get("/admin/characters").session(admin)).andExpect(content().string(containsString(name)));

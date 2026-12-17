@@ -1,5 +1,6 @@
 package com.kidstory.backend;
 
+import com.jayway.jsonpath.JsonPath;
 import com.kidstory.backend.service.MediaStorage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,9 +23,11 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -204,6 +207,53 @@ class ProfileFlowTests {
         assertThat(count("SELECT count(*) FROM generation_jobs WHERE story_id = ? AND job_type = 'SCENE_AUDIO'", published)).isZero();
         jdbc.update("DELETE FROM stories WHERE id = ?", published); // test verisini temizle
         storage.deleteFolder("stories/" + published);
+    }
+
+    /** Mobil hesap uçları web ile aynı kuralları kullanır. */
+    @Test
+    void apiManagesAccount() throws Exception {
+        String tokens = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD))).andReturn().getResponse().getContentAsString();
+        String token = "Bearer " + JsonPath.read(tokens, "$.accessToken");
+        String oldRefresh = JsonPath.read(tokens, "$.refreshToken");
+        long storyId = storyWithScene();
+
+        mvc.perform(get("/api/v1/account")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/account").header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(email)).andExpect(jsonPath("$.emailVerified").value(false))
+                .andExpect(jsonPath("$.children").value(1)).andExpect(jsonPath("$.storyCredits").value(3));
+        mvc.perform(put("/api/v1/account/name").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\" Zeynep \",\"lastName\":\"Demir\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.firstName").value("Zeynep"));
+        mvc.perform(put("/api/v1/account/name").header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.firstName").exists());
+        mvc.perform(get("/api/v1/account/export").header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$.cocuklar[0].takmaAd").value("Deniz"));
+
+        // Parola değişince eski yenileme token'ı düşer, yanıttaki yenisi çalışır
+        mvc.perform(post("/api/v1/account/password").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"yanlis\",\"newPassword\":\"YeniParola456!\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.currentPassword").value("Mevcut parola yanlış"));
+        String renewed = mvc.perform(post("/api/v1/account/password").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"%s\",\"newPassword\":\"YeniParola456!\"}".formatted(PASSWORD)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"%s\"}".formatted((String) JsonPath.read(renewed, "$.refreshToken"))))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"%s\"}".formatted(oldRefresh)))
+                .andExpect(status().is4xxClientError());
+
+        mvc.perform(post("/api/v1/account/delete").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirmWord\":\"SİL\",\"password\":\"yanlis\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").value("Parola yanlış"));
+        assertThat(count("SELECT count(*) FROM stories WHERE id = ?", storyId)).isEqualTo(1);
+        mvc.perform(post("/api/v1/account/delete").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirmWord\":\"SİL\",\"password\":\"YeniParola456!\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(count("SELECT count(*) FROM parents WHERE id = ?", parentId)).isZero();
+        mvc.perform(get("/api/v1/account").header("Authorization", token)).andExpect(status().isNotFound());
     }
 
     private long storyWithScene() throws Exception {

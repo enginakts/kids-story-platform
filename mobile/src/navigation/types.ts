@@ -1,4 +1,6 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { Account } from '../api/account';
+import type { Child } from '../api/children';
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -15,5 +17,15 @@ export type TabParamList = {
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList>;
-  CreateStory: undefined;
+  /** childId verilirse sihirbazda o çocuk seçili gelir. */
+  CreateStory: { childId: number } | undefined;
+  /** Masal hazırlanırken bekleme ekranı. */
+  StoryProgress: { storyId: number };
+  /** Tam ekran masal okuyucu. */
+  StoryReader: { storyId: number };
+  /** child verilirse düzenleme, verilmezse yeni profil. */
+  ChildForm: { child: Child } | undefined;
+  EditName: { account: Account };
+  ChangePassword: undefined;
+  DeleteAccount: undefined;
 };

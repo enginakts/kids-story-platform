@@ -7,11 +7,17 @@ import { useAuth } from '../auth/AuthContext';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
+import ChildFormScreen from '../screens/children/ChildFormScreen';
 import ChildrenScreen from '../screens/children/ChildrenScreen';
 import CreateStoryScreen from '../screens/create/CreateStoryScreen';
+import StoryProgressScreen from '../screens/create/StoryProgressScreen';
 import HomeScreen from '../screens/home/HomeScreen';
+import ChangePasswordScreen from '../screens/profile/ChangePasswordScreen';
+import DeleteAccountScreen from '../screens/profile/DeleteAccountScreen';
+import EditNameScreen from '../screens/profile/EditNameScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import StoriesScreen from '../screens/stories/StoriesScreen';
+import StoryReaderScreen from '../screens/stories/StoryReaderScreen';
 import { colors } from '../theme';
 import type { AuthStackParamList, RootStackParamList, TabParamList } from './types';
 
@@ -60,10 +66,24 @@ export default function RootNavigator() {
       {status === 'signedIn' ? (
         <RootStack.Navigator screenOptions={{ headerShown: false }}>
           <RootStack.Screen name="Tabs" component={MainTabs} />
+          <RootStack.Screen name="ChildForm" component={ChildFormScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="EditName" component={EditNameScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen
             name="CreateStory"
             component={CreateStoryScreen}
             options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+          />
+          <RootStack.Screen
+            name="StoryProgress"
+            component={StoryProgressScreen}
+            options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+          />
+          <RootStack.Screen
+            name="StoryReader"
+            component={StoryReaderScreen}
+            options={{ presentation: 'fullScreenModal', animation: 'fade' }}
           />
         </RootStack.Navigator>
       ) : (

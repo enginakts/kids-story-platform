@@ -3,6 +3,7 @@ package com.kidstory.backend.service;
 import com.kidstory.backend.dto.ChildProfileResponse;
 import com.kidstory.backend.dto.CreateChildRequest;
 import com.kidstory.backend.entity.ChildProfile;
+import com.kidstory.backend.exception.FieldValidationException;
 import com.kidstory.backend.exception.NotFoundException;
 import com.kidstory.backend.repository.ChildProfileRepository;
 import com.kidstory.backend.repository.ParentRepository;
@@ -19,6 +20,7 @@ public class ChildProfileService {
 
     private final ChildProfileRepository children;
     private final ParentRepository parents;
+    private final InterestGuard interests;
 
     @Transactional(readOnly = true)
     public List<ChildProfileResponse> list(Long parentId) {
@@ -57,13 +59,20 @@ public class ChildProfileService {
                 .orElseThrow(() -> new NotFoundException("Çocuk profili bulunamadı"));
     }
 
+    private String interest(String field, String text, String childName) {
+        interests.problem(text, childName).ifPresent(message -> {
+            throw new FieldValidationException(field, message);
+        });
+        return InterestGuard.clean(text);
+    }
+
     private void apply(ChildProfile child, CreateChildRequest r) {
         child.setName(r.name().trim());
         child.setAge(r.age());
         child.setGender(r.gender());
-        child.setFavoriteAnimals(r.favoriteAnimals());
-        child.setFavoriteColors(r.favoriteColors());
-        child.setSpecialInterests(r.specialInterests());
+        child.setFavoriteAnimals(interest("favoriteAnimals", r.favoriteAnimals(), r.name()));
+        child.setFavoriteColors(interest("favoriteColors", r.favoriteColors(), r.name()));
+        child.setSpecialInterests(interest("specialInterests", r.specialInterests(), r.name()));
         if (r.bedtimeHour() != null) {
             child.setBedtimeHour(r.bedtimeHour());
         }

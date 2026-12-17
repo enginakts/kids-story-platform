@@ -135,6 +135,11 @@ Sahne resimleri için `CLOUDFLARE_ACCOUNT_ID` ve `CLOUDFLARE_API_TOKEN` zorunlud
 | POST | `/api/v1/auth/password/forgot` | Parola sıfırlama bağlantısı ister |
 | POST | `/api/v1/auth/password/reset` | Yeni parolayı kaydeder |
 | POST | `/api/v1/account/verify-email/resend` | Doğrulama bağlantısını yeniden gönderir |
+| GET | `/api/v1/account` | Hesap bilgisi, çocuk ve masal sayısı, kalan krediler |
+| PUT | `/api/v1/account/name` | Ad ve soyadı günceller |
+| POST | `/api/v1/account/password` | Parolayı değiştirir; diğer mobil oturumlar kapanır, yanıtta yeni token'lar döner |
+| GET | `/api/v1/account/export` | Hesap verilerini JSON olarak verir (KVKK) |
+| POST | `/api/v1/account/delete` | Hesabı kalıcı olarak siler (`confirmWord`: `SİL`, `password`) |
 | GET, POST | `/api/v1/children` | Çocukları listeler, ekler |
 | PUT, DELETE | `/api/v1/children/{id}` | Çocuğu günceller, pasife alır |
 | GET, POST | `/api/v1/characters` | Ebeveynin karakterleri ve hazır karakterler; yeni karakter |
@@ -142,7 +147,11 @@ Sahne resimleri için `CLOUDFLARE_ACCOUNT_ID` ve `CLOUDFLARE_API_TOKEN` zorunlud
 | GET | `/api/v1/characters/options` | Tür, renk, kıyafet ve aksesuar seçenekleri |
 | GET | `/api/v1/locations` | Sistem mekân şablonları |
 | POST | `/api/v1/stories` | Masal ister (1 kredi); 202 döner, masal arka planda hazırlanır |
-| GET | `/api/v1/stories` | Ebeveynin masalları ve durumları |
+| GET | `/api/v1/stories` | Ebeveynin kaydedilmiş masalları ve durumları |
+| GET | `/api/v1/stories/latest` | Kaydedilmemiş en yeni masal (isteğe bağlı `childId`); yoksa 204 |
+| POST | `/api/v1/stories/{id}/save` | Masalı kaydeder (isteğe bağlı `title`); kaydedilmeyen masal 24 saat sonra silinir |
+| POST | `/api/v1/stories/{id}/discard` | Kaydedilmemiş masalı siler |
+| PUT | `/api/v1/stories/{id}/title` | Başlığı değiştirir |
 | GET | `/api/v1/stories/{id}` | Masalın sahneleri, resim ve ses durumu (`images.status`, `audio.status`: `NONE`, `PREPARING`, `READY`, `PARTIAL`, `FAILED`) |
 | GET | `/api/v1/stories/{id}/scenes/{n}/audio` | Sahne sesi (MP3, Range destekli); yalnızca masalın sahibi |
 | POST | `/api/v1/stories/{id}/audio` | Hazırlanamamış sahne seslerini yeniden ister; 202 döner |

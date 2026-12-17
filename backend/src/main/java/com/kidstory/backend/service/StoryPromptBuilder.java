@@ -38,7 +38,8 @@ public final class StoryPromptBuilder {
         return PLACEHOLDERS.stream().filter(p -> !ContentFilterService.containsWord(names, p)).findFirst().orElse("Kiko");
     }
 
-    public static LlmRequest text(PromptTemplate template, Story story, List<CharacterBible> sides) {
+    /** guard: çocuk profilindeki serbest metnin isteğe girmeden önceki son denetimi. */
+    public static LlmRequest text(PromptTemplate template, Story story, List<CharacterBible> sides, InterestGuard guard) {
         ChildProfile child = story.getChild();
         String placeholder = placeholder(story, sides);
         String childLine = story.isPersonalizedUsed()
@@ -56,7 +57,7 @@ public final class StoryPromptBuilder {
                 "sideCharacters", sides.isEmpty() ? "yok" : sides.stream().map(StoryPromptBuilder::describe).collect(Collectors.joining("; ")),
                 "location", story.getPrimaryLocation().getName() + " (" + story.getPrimaryLocation().getAtmosphereDescription() + ")",
                 "childLine", childLine,
-                "interests", interests(child));
+                "interests", interests(child, guard));
         return new LlmRequest(fill(template.getSystemPrompt(), values), fill(template.getUserPromptTemplate(), values), null, null);
     }
 
@@ -103,11 +104,11 @@ public final class StoryPromptBuilder {
         return c.getName() + " (" + c.getSpecies() + look + personality + ")";
     }
 
-    private static String interests(ChildProfile child) {
+    private static String interests(ChildProfile child, InterestGuard guard) {
         String joined = Stream.of(
-                        label("sevdiği hayvanlar", child.getFavoriteAnimals()),
-                        label("sevdiği renkler", child.getFavoriteColors()),
-                        label("ilgi alanları", child.getSpecialInterests()))
+                        label("sevdiği hayvanlar", guard.forPrompt(child.getFavoriteAnimals(), child.getName())),
+                        label("sevdiği renkler", guard.forPrompt(child.getFavoriteColors(), child.getName())),
+                        label("ilgi alanları", guard.forPrompt(child.getSpecialInterests(), child.getName())))
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.joining("; "));
         return joined.isEmpty() ? "" : "İsteğe bağlı ilham (çocuğun sevdikleri): " + joined;

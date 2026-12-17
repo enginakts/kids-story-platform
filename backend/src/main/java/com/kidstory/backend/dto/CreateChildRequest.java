@@ -13,8 +13,8 @@ public record CreateChildRequest(
         @NotNull(message = "Yaş zorunludur") @Min(value = 3, message = "Yaş en az 3 olmalıdır")
         @Max(value = 7, message = "Yaş en fazla 7 olabilir") Integer age,
         @Size(max = 20) String gender,
-        @Size(max = 500) String favoriteAnimals,
-        @Size(max = 500) String favoriteColors,
-        @Size(max = 500) String specialInterests,
+        @Size(max = 60, message = "En fazla 60 karakter yazabilirsiniz") String favoriteAnimals,
+        @Size(max = 60, message = "En fazla 60 karakter yazabilirsiniz") String favoriteColors,
+        @Size(max = 60, message = "En fazla 60 karakter yazabilirsiniz") String specialInterests,
         LocalTime bedtimeHour) {
 }

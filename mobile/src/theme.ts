@@ -19,6 +19,7 @@ export const colors = {
   success: '#1f7a3d',
   successSoft: '#e7f4ec',
   shadow: '#0e0d0d',
+  backdrop: 'rgba(14, 13, 13, 0.55)', // pencere arkası
 } as const;
 
 export const spacing = {

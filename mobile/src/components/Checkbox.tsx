@@ -16,6 +16,7 @@ export default function Checkbox({ checked, onChange, children, error }: Props) 
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
+        aria-checked={checked}
         onPress={() => onChange(!checked)}
         style={styles.row}
       >

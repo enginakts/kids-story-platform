@@ -16,7 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Set;
 
-/** Giriş, kayıt ve parola sıfırlama uçlarına IP başına dakikalık istek sınırı uygular. */
+/** Giriş, kayıt ve parola soran uçlara IP başına dakikalık istek sınırı uygular. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RateLimitFilter extends OncePerRequestFilter {
@@ -24,7 +24,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Set<String> LIMITED_PATHS = Set.of(
             "/login", "/admin/login", "/register", "/forgot-password", "/reset-password",
             "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh",
-            "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset");
+            "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
+            "/api/v1/account/password", "/api/v1/account/delete");
 
     private final FixedWindowRateLimiter limiter;
 

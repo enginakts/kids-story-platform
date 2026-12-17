@@ -17,3 +17,6 @@ jest.mock('react-native-keychain', () => {
 });
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
+// Oynatıcı görünmez bir bileşendir; testler olaylarını (onEnd, onProgress) kendileri tetikler.
+jest.mock('react-native-video', () => ({ __esModule: true, default: () => null }));

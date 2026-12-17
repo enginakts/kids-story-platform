@@ -1,0 +1,8 @@
+package com.kidstory.backend.dto;
+
+import java.time.Instant;
+
+/** Mobil ana sayfa ve profil: hesap bilgisi, kullanım ve kalan krediler. */
+public record AccountResponse(String firstName, String lastName, String email, boolean emailVerified, Instant memberSince,
+                              long children, long stories, int storyCredits, int interactiveCredits) {
+}

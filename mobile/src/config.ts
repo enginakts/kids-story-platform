@@ -11,3 +11,6 @@ export const API_BASE_URL = Platform.select({
   android: 'http://10.0.2.2:8080',
   default: 'http://localhost:8080',
 });
+
+/** Web sitesinin adresi (tarayıcıda açılan sayfalar, ör. KVKK aydınlatma metni). */
+export const WEB_BASE_URL = API_BASE_URL || 'http://localhost:8080';

@@ -24,6 +24,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Ekranda gösterilecek mesaj: API hatasıysa sunucunun mesajı, değilse genel mesaj. */
+export function errorMessage(e: unknown): string {
+  return e instanceof ApiError
+    ? e.message
+    : 'Bir şeyler ters gitti. Lütfen tekrar deneyin.';
+}
+
 let tokens: Tokens | null = null;
 let refreshing: Promise<boolean> | null = null;
 let onSignedOut: (() => void) | null = null;
@@ -91,16 +98,26 @@ async function toError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json();
     if (typeof body?.detail === 'string' && body.detail) message = body.detail;
-    if (body?.errors && typeof body.errors === 'object') fieldErrors = body.errors;
+    if (body?.errors && typeof body.errors === 'object')
+      fieldErrors = body.errors;
   } catch {
     // gövde JSON değil
   }
   return new ApiError(res.status, message, fieldErrors);
 }
 
+/** api() dışındaki istekler (sahne resmi ve sesi) için güncel oturum başlığı. */
+export async function authHeaders(): Promise<Record<string, string>> {
+  if (tokens && tokens.expiresAt - Date.now() < 30_000) await refresh();
+  return tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {};
+}
+
 type Options = { method?: string; body?: unknown; auth?: boolean };
 
-export async function api<T>(path: string, { method = 'GET', body, auth = true }: Options = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  { method = 'GET', body, auth = true }: Options = {},
+): Promise<T> {
   const send = () => {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -120,7 +137,10 @@ export async function api<T>(path: string, { method = 'GET', body, auth = true }
   try {
     res = await send();
   } catch {
-    throw new ApiError(0, 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+    throw new ApiError(
+      0,
+      'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.',
+    );
   }
 
   if (res.status === 401 && auth && tokens) {
@@ -129,12 +149,15 @@ export async function api<T>(path: string, { method = 'GET', body, auth = true }
     } else {
       await endSession();
       onSignedOut?.();
-      throw new ApiError(401, 'Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.');
+      throw new ApiError(
+        401,
+        'Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.',
+      );
     }
   }
 
   if (!res.ok) throw await toError(res);
-  if (res.status === 204 || res.status === 202) return undefined as T;
+  // Gövdesiz yanıtlarda (204, bazı 202) undefined döner; POST /stories 202 ile masal özetini döndürür.
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }

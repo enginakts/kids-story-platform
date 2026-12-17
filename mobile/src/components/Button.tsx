@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, touch, type } from '../theme';
 
-type Variant = 'primary' | 'secondary' | 'text';
+type Variant = 'primary' | 'secondary' | 'danger' | 'text';
 
 type Props = {
   title: string;
@@ -38,6 +38,8 @@ export default function Button({
         variant === 'primary' && pressed && styles.primaryPressed,
         variant === 'secondary' && styles.secondary,
         variant === 'secondary' && pressed && styles.secondaryPressed,
+        variant === 'danger' && styles.danger,
+        variant === 'danger' && pressed && styles.dangerPressed,
         variant === 'text' && styles.text,
         variant === 'text' && pressed && styles.textPressed,
         inactive && styles.inactive,
@@ -48,7 +50,7 @@ export default function Button({
       ) : (
         <View style={styles.row}>
           {icon}
-          <Text style={[styles.label, variant === 'text' && styles.textLabel]}>{title}</Text>
+          <Text style={[styles.label, variant === 'danger' && styles.dangerLabel, variant === 'text' && styles.textLabel]}>{title}</Text>
         </View>
       )}
     </Pressable>
@@ -72,9 +74,12 @@ const styles = StyleSheet.create({
   primaryPressed: { backgroundColor: colors.accentPressed },
   secondary: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.ink },
   secondaryPressed: { backgroundColor: colors.surfaceMuted },
+  danger: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.danger },
+  dangerPressed: { backgroundColor: colors.dangerSoft },
   text: { minHeight: touch.min, paddingHorizontal: spacing.sm },
   textPressed: { opacity: 0.6 },
   inactive: { opacity: 0.5 },
   label: { ...type.bodyStrong, color: colors.ink },
+  dangerLabel: { color: colors.danger },
   textLabel: { textDecorationLine: 'underline' },
 });

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useRef, type ComponentType } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Platform,
@@ -14,6 +13,7 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { BookOpen, House, Plus, UserRound, UsersRound, type LucideProps } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { colors, motion } from '../theme';
 
 /**
@@ -49,18 +49,6 @@ export function useBottomNavHeight() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   return metrics(width, insets.bottom).total;
-}
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(setReduced)
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
-    return () => sub?.remove();
-  }, []);
-  return reduced;
 }
 
 const ICONS: Record<string, ComponentType<LucideProps>> = {

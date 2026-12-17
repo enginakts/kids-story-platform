@@ -47,6 +47,7 @@ public class StoryGenerationService {
     private final BillingService billing;
     private final StoryAudioService audio;
     private final StoryImageService images;
+    private final InterestGuard interests;
     private final com.kidstory.backend.repository.StoryRepository storyRepository;
 
     /**
@@ -70,7 +71,7 @@ public class StoryGenerationService {
         List<CharacterBible> sides = sides(story);
         PromptTemplate textTemplate = template(StoryPromptBuilder.TEXT_TEMPLATE);
         PromptTemplate sceneTemplate = template(StoryPromptBuilder.SCENE_TEMPLATE);
-        LlmRequest textRequest = StoryPromptBuilder.text(textTemplate, story, sides);
+        LlmRequest textRequest = StoryPromptBuilder.text(textTemplate, story, sides, interests);
         // Sahne isteği için gereken alanlar işlem içinde okunur; fonksiyon işlem dışında güvenle çalışır.
         LlmRequest sceneProbe = StoryPromptBuilder.scenes(sceneTemplate, story, sides, new StoryText("\u0000T", "\u0000S"));
         Function<StoryText, LlmRequest> sceneRequest = text -> new LlmRequest(
