@@ -9,11 +9,11 @@ export const colors = {
   ink: '#0e0d0d',
   inkMuted: '#5c584c', // ikincil metin (zemin üzerinde ≥ 6:1)
   accent: '#f24405',
-  accentPressed: '#d63c04',
+  accentPressed: '#e24004',
   accentSoft: '#ff8c00',
   onAccent: '#0e0d0d',
   hairline: '#dcd8c6',
-  border: '#c9c4ae',
+  border: '#8a8571', // alan ve seçim çerçevesi (beyaz ve zemin üzerinde ≥ 3:1)
   danger: '#b42318',
   dangerSoft: '#fdecea',
   success: '#1f7a3d',
@@ -55,4 +55,5 @@ export const touch = { min: 48 } as const;
 export const motion = {
   pressIn: 110,
   pressOut: 180,
+  enter: 200,
 } as const;

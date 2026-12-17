@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kredilerim')}"></head>
+<body>
+<svg th:replace="~{fragments/layout :: icons}"></svg>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: appNav(${user.displayName}, 'credits')}"></header>
+<!-- Kredi paketleri ve satın alma geçmişi. Kart bilgisi yalnızca iyzico'nun sayfasına girilir. -->
+<main id="main" class="profile-page" th:with="canBuy=${available and emailVerified and hasContact}">
+    <header class="page-head">
+        <div>
+            <h1 class="page-title">Kredilerim</h1>
+            <p class="page-lead">Her masal 1 kredidir. <strong th:if="${wallet}" th:text="'Kalan masal krediniz: ' + ${wallet.storyCreditBalance}">Kalan masal krediniz: 3</strong></p>
+        </div>
+    </header>
+
+    <p class="alert alert-danger" role="alert" th:if="${problem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${problem}">Hata.</span></p>
+    <p class="alert alert-info" th:unless="${available}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Satış yakında. Kredi paketleri çok yakında burada olacak.</span></p>
+    <th:block th:if="${available}">
+        <div th:replace="~{fragments/layout :: verifyBanner}"></div>
+        <p class="alert alert-info" th:unless="${hasContact}"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg>
+            <span>Ödeme ve fatura için önce <a th:href="@{/app/profile} + '#iletisim'">telefon ve adresinizi ekleyin</a>.</span></p>
+    </th:block>
+
+    <section aria-labelledby="packages-title" th:if="${available}">
+        <h2 id="packages-title">Kredi paketleri</h2>
+        <ul class="package-grid">
+            <li class="card package" th:each="p : ${packages}">
+                <div class="package-head">
+                    <h3 th:text="${p.name}">Ekonomik Paket</h3>
+                    <span class="chip chip-primary" th:if="${p.badge}" th:text="${p.badge}">En Avantajlı</span>
+                </div>
+                <p class="package-price"><strong th:text="${p.price}">255 TL</strong>
+                    <s th:if="${p.listPrice}" th:text="${p.listPrice}">300 TL</s></p>
+                <p th:text="${p.storyCredits} + ' Kredi · ' + ${p.storyCredits} + ' Masal'">30 Kredi · 30 Masal</p>
+                <p class="hint" th:text="'Masal başına ' + ${p.pricePerCredit} + (${p.savings} ? ' · ' + ${p.savings} + ' tasarruf' : '')">Masal başına 8,50 TL · 45 TL tasarruf</p>
+                <form th:action="@{/app/credits}" method="post" data-once>
+                    <input type="hidden" name="packageCode" th:value="${p.code}">
+                    <button class="btn btn-primary" type="submit" th:disabled="${!canBuy}"
+                            th:attr="aria-label=${p.name} + ', ' + ${p.price} + ': satın al'">Satın al</button>
+                </form>
+            </li>
+        </ul>
+        <p class="hint">Fiyatlara KDV dahildir; tek seferlik ödemedir, abonelik değildir. Kart bilgilerinizi iyzico'nun güvenli ödeme sayfasına girersiniz, bizde saklanmaz.</p>
+    </section>
+
+    <section aria-labelledby="orders-title" th:unless="${#lists.isEmpty(orders)}">
+        <h2 id="orders-title">Satın alma geçmişi</h2>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Tarih</th><th>Paket</th><th class="num">Tutar</th><th>Durum</th></tr></thead>
+                <tbody>
+                <tr th:each="o : ${orders}">
+                    <td th:text="${#temporals.format(o.createdAt.atZone(T(java.time.ZoneId).of('Europe/Istanbul')), 'dd.MM.yyyy HH:mm')}">17.12.2026</td>
+                    <td><span th:text="${o.packageName} + ' (' + ${o.storyCredits} + ' kredi)'">Ekonomik Paket (30 kredi)</span><br><small th:text="${o.orderNo}">MD-…</small></td>
+                    <td class="num" th:text="${o.amount}">129,90 TL</td>
+                    <td><span class="chip" th:classappend="${o.status == 'PAID'} ? 'status-completed' : (${o.status == 'PENDING'} ? 'status-pending' : 'status-failed')"
+                              th:text="${o.statusLabel}">Ödendi</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script>
+    // Çift tıklamada ikinci sipariş açılmasın; geri tuşuyla dönülünce düğmeler yeniden açılır
+    document.querySelectorAll('form[data-once]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (form.dataset.sent) { e.preventDefault(); return; }
+            form.dataset.sent = '1';
+        });
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('form[data-once]').forEach(function (form) { delete form.dataset.sent; });
+    });
+</script>
+</body>
+</html>

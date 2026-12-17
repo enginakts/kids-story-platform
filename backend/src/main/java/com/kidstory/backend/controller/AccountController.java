@@ -3,20 +3,24 @@ package com.kidstory.backend.controller;
 import com.kidstory.backend.dto.AccountRequests;
 import com.kidstory.backend.dto.AccountResponse;
 import com.kidstory.backend.dto.AuthResponse;
+import com.kidstory.backend.dto.BillingContactDto;
 import com.kidstory.backend.entity.CreditWallet;
 import com.kidstory.backend.entity.Role;
 import com.kidstory.backend.security.JwtTokenProvider;
 import com.kidstory.backend.service.AccountService;
+import com.kidstory.backend.service.BillingContactService;
 import com.kidstory.backend.service.BillingService;
 import com.kidstory.backend.service.ProfileService;
 import com.kidstory.backend.service.RefreshTokenService;
 import com.kidstory.backend.service.StoryService;
+import com.kidstory.backend.service.payment.CheckoutService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -37,6 +41,8 @@ public class AccountController {
     private final ProfileService profile;
     private final StoryService stories;
     private final BillingService billing;
+    private final BillingContactService contacts;
+    private final CheckoutService checkout;
     private final RefreshTokenService refreshTokens;
     private final JwtTokenProvider tokens;
 
@@ -47,13 +53,30 @@ public class AccountController {
         Optional<CreditWallet> wallet = billing.wallet(id);
         return new AccountResponse(o.firstName(), o.lastName(), o.email(), stories.emailVerified(id), o.memberSince(),
                 o.children(), o.stories(), wallet.map(CreditWallet::getStoryCreditBalance).orElse(0),
-                wallet.map(CreditWallet::getInteractiveCreditBalance).orElse(0));
+                wallet.map(CreditWallet::getInteractiveCreditBalance).orElse(0), checkout.mobileAvailable());
     }
 
     @PutMapping("/name")
     AccountResponse updateName(@AuthenticationPrincipal Jwt jwt, @RequestBody AccountRequests.Name request) {
         profile.updateName(parentId(jwt), request.firstName(), request.lastName());
         return get(jwt);
+    }
+
+    /** Ödeme ve fatura için telefon ve adres; kayıt yoksa 204. */
+    @GetMapping("/billing-contact")
+    ResponseEntity<BillingContactDto> billingContact(@AuthenticationPrincipal Jwt jwt) {
+        return contacts.find(parentId(jwt)).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/billing-contact")
+    BillingContactDto saveBillingContact(@AuthenticationPrincipal Jwt jwt, @RequestBody BillingContactDto request) {
+        return contacts.save(parentId(jwt), request);
+    }
+
+    @DeleteMapping("/billing-contact")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteBillingContact(@AuthenticationPrincipal Jwt jwt) {
+        contacts.delete(parentId(jwt));
     }
 
     /** Parola değişince bütün mobil oturumlar kapanır; bu cihaz yanıttaki yeni token'larla oturumda kalır. */

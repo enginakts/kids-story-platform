@@ -1,9 +1,11 @@
-import { Share, Text, TextInput } from 'react-native';
+import { AppState, Linking, Share, Text, TextInput } from 'react-native';
 import ReactTestRenderer, {
   act,
   type ReactTestRenderer as Renderer,
 } from 'react-test-renderer';
 import HomeScreen, { greeting } from '../src/screens/home/HomeScreen';
+import BillingContactScreen from '../src/screens/profile/BillingContactScreen';
+import CreditsScreen from '../src/screens/profile/CreditsScreen';
 import ChangePasswordScreen from '../src/screens/profile/ChangePasswordScreen';
 import DeleteAccountScreen from '../src/screens/profile/DeleteAccountScreen';
 import EditNameScreen from '../src/screens/profile/EditNameScreen';
@@ -31,6 +33,7 @@ const account = {
   stories: 4,
   storyCredits: 3,
   interactiveCredits: 1,
+  purchasesAvailable: false,
 };
 const story = (id: number) => ({
   id,
@@ -54,7 +57,7 @@ const reply = (status: number, body?: unknown) => ({
 let routes: Record<string, () => unknown>;
 let calls: { key: string; body: unknown }[];
 let tree: Renderer;
-const navigation = { goBack: jest.fn() };
+const navigation = { goBack: jest.fn(), navigate: jest.fn() };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -127,6 +130,14 @@ describe('ana sayfa', () => {
     await render(<HomeScreen />);
     expect(shown()).toContain('Nasıl çalışır');
     expect(shown()).toContain('Masal krediniz kalmadı');
+    expect(shown()).not.toContain('Kredi al');
+    act(() => tree.unmount());
+
+    routes['GET /account'] = () =>
+      reply(200, { ...account, storyCredits: 0, purchasesAvailable: true });
+    await render(<HomeScreen />);
+    await press('Kredi al');
+    expect(mockNavigate).toHaveBeenCalledWith('Credits');
   });
 
   test('yüklenemezse hata verir, tekrar denenir', async () => {
@@ -196,6 +207,62 @@ describe('profil', () => {
     expect(navigation.goBack).toHaveBeenCalled();
   });
 
+  test('telefon ve adres: eklenir, sunucu hatası alanda görünür', async () => {
+    const path = '/account/billing-contact';
+    routes[`GET ${path}`] = () => reply(204);
+    routes[`PUT ${path}`] = () =>
+      reply(400, {
+        detail: 'x',
+        errors: { phone: 'Geçerli bir numara girin' },
+      });
+    await screen(BillingContactScreen);
+    expect(shown()).not.toContain('Telefon ve adresi sil');
+    await press('Kaydet');
+    expect(shown()).toContain('Telefon zorunludur');
+    expect(sent(`PUT ${path}`)).toHaveLength(0);
+
+    await type('Cep telefonu', ' 0555 ');
+    await type('İl', 'İzmir');
+    await type('Adres', 'Çiçek Mah. No:3');
+    await press('Kaydet');
+    expect(shown()).toContain('Geçerli bir numara girin');
+    expect(navigation.goBack).not.toHaveBeenCalled();
+
+    routes[`PUT ${path}`] = () => reply(200, {});
+    await press('Kaydet');
+    expect(sent(`PUT ${path}`)[1].body).toEqual({
+      phone: '0555',
+      city: 'İzmir',
+      address: 'Çiçek Mah. No:3',
+    });
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  test('telefon ve adres: kayıtlıysa dolu gelir ve onayla silinir', async () => {
+    const path = '/account/billing-contact';
+    routes = {};
+    await screen(BillingContactScreen);
+    expect(shown()).toContain('Bilgiler yüklenemedi');
+    routes[`GET ${path}`] = () =>
+      reply(200, {
+        phone: '0555 123 45 67',
+        city: 'İzmir',
+        address: 'Çiçek Mah.',
+      });
+    routes[`DELETE ${path}`] = () => reply(204);
+    await press('Tekrar dene');
+    expect(tree.root.findAllByType(TextInput).map(i => i.props.value)).toEqual([
+      '0555 123 45 67',
+      'İzmir',
+      'Çiçek Mah.',
+    ]);
+    await press('Telefon ve adresi sil');
+    expect(sent(`DELETE ${path}`)).toHaveLength(0);
+    await press('Sil');
+    expect(sent(`DELETE ${path}`)).toHaveLength(1);
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+
   test('parola: yanlışsa alan hatası, değişince yeni oturum kullanılır', async () => {
     await startSession({
       accessToken: 'eski',
@@ -244,5 +311,104 @@ describe('profil', () => {
       password: 'yanlis',
     });
     expect(mockLogout).toHaveBeenCalled();
+  });
+});
+
+describe('krediler', () => {
+  const pack = {
+    code: 'ECONOMY',
+    name: 'Ekonomik Paket',
+    storyCredits: 30,
+    price: '255 TL',
+    pricePerCredit: '8,50 TL',
+    savings: '45 TL',
+    listPrice: null,
+    badge: 'En Avantajlı',
+  };
+  const order = (status: string) => ({
+    orderNo: 'MD-1',
+    status,
+    statusLabel: status === 'PAID' ? 'Ödendi' : 'Bekliyor',
+    packageName: pack.name,
+    storyCredits: 30,
+    amount: pack.price,
+    createdAt: '2026-12-17T10:00:00Z',
+  });
+  let open: jest.SpyInstance;
+  let resume: (state: string) => void;
+
+  beforeEach(() => {
+    open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_, handler) => {
+        resume = handler as typeof resume;
+        return { remove: jest.fn() } as never;
+      });
+    routes['GET /payments/packages'] = () =>
+      reply(200, { available: true, packages: [pack] });
+    routes['GET /payments/orders'] = () => reply(200, []);
+    routes['GET /account/billing-contact'] = () =>
+      reply(200, { phone: '0555 123 45 67', city: 'İzmir', address: 'x' });
+    routes['POST /payments/orders'] = () =>
+      reply(201, { orderNo: 'MD-1', paymentPageUrl: 'https://odeme' });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const buy = 'Ekonomik Paket: satın al';
+  const back = () => act(async () => resume('active'));
+
+  test('tarayıcıda ödenir, dönüşte sonuç sunucudan sorulur', async () => {
+    await screen(CreditsScreen);
+    expect(shown()).toContain('Masal başına 8,50 TL · 45 TL tasarruf');
+    await press(buy);
+    expect(sent('POST /payments/orders')[0].body).toEqual({
+      packageCode: 'ECONOMY',
+    });
+    expect(open).toHaveBeenCalledWith('https://odeme');
+
+    routes['GET /payments/orders/MD-1'] = () => reply(200, order('PENDING'));
+    await back();
+    expect(shown()).toContain('Ödemeniz bekleniyor');
+    expect(shown()).not.toContain('Ödeme alındı');
+
+    routes['GET /payments/orders/MD-1'] = () => reply(200, order('PAID'));
+    routes['GET /payments/orders'] = () => reply(200, [order('PAID')]);
+    await back();
+    expect(shown()).toContain('+30 masal kredisi hesabınıza eklendi.');
+    expect(shown()).toContain('Sipariş no: MD-1');
+  });
+
+  test('ödeme başarısızsa söylenir ve yeniden denenebilir', async () => {
+    await screen(CreditsScreen);
+    await press(buy);
+    routes['GET /payments/orders/MD-1'] = () => reply(200, order('FAILED'));
+    await back();
+    expect(shown()).toContain('Ödeme tamamlanmadı');
+    routes['POST /payments/orders'] = () => reply(503, { detail: 'Açılamadı' });
+    await press(buy);
+    expect(shown()).toContain('Açılamadı');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  test('telefon ve adres yoksa satın alınamaz', async () => {
+    routes['GET /account/billing-contact'] = () => reply(204);
+    await screen(CreditsScreen);
+    const button = tree.root.find(
+      n => n.props.accessibilityLabel === buy && n.props.accessibilityState,
+    );
+    expect(button.props.accessibilityState.disabled).toBe(true);
+    await press('Telefon ve adres ekle');
+    expect(navigation.navigate).toHaveBeenCalledWith('BillingContact');
+  });
+
+  test('satın alma kapalıysa uygulamada paket ve giriş görünmez', async () => {
+    await render(<ProfileScreen />);
+    expect(shown()).not.toContain('Kredi paketleri');
+    act(() => tree.unmount());
+    routes['GET /payments/packages'] = () =>
+      reply(200, { available: false, packages: [] });
+    await screen(CreditsScreen);
+    expect(shown()).toContain('Satın alma bu uygulamada kapalı.');
   });
 });

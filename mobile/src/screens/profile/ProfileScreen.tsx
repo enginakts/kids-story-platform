@@ -11,11 +11,13 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ChevronRight,
+  Coins,
   CloudOff,
   Download,
   ExternalLink,
   KeyRound,
   LogOut,
+  MapPin,
   Trash2,
   UserRound,
   type LucideIcon,
@@ -137,6 +139,18 @@ export default function ProfileScreen() {
                 onPress={() => navigation.navigate('EditName', { account })}
               />
               <Row
+                icon={MapPin}
+                title="Telefon ve adres"
+                onPress={() => navigation.navigate('BillingContact')}
+              />
+              {account.purchasesAvailable ? (
+                <Row
+                  icon={Coins}
+                  title="Kredi paketleri"
+                  onPress={() => navigation.navigate('Credits')}
+                />
+              ) : null}
+              <Row
                 icon={KeyRound}
                 title="Parola değiştir"
                 onPress={() => navigation.navigate('ChangePassword')}
@@ -166,7 +180,7 @@ export default function ProfileScreen() {
 
         <Section
           title="Gizlilik ve veri"
-          note="Verileriniz: hesap bilgileriniz, çocuklarınızın takma adları ve masal metinleri (JSON). Resim ve sesler dahil değildir."
+          note="Verileriniz: hesap ve iletişim bilgileriniz, siparişleriniz, çocuklarınızın takma adları ve masal metinleri (JSON). Resim ve sesler dahil değildir."
         >
           <Row
             icon={ExternalLink}

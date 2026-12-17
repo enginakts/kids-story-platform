@@ -19,6 +19,7 @@
 
     <nav class="profile-tabs" aria-label="Profil bölümleri">
         <a href="#hesap">Hesap bilgileri</a>
+        <a href="#iletisim">Telefon ve adres</a>
         <a href="#kullanim">Kullanım</a>
         <a href="#gizlilik">Gizlilik ve veri</a>
         <a href="#sil">Hesabı sil</a>
@@ -76,6 +77,35 @@
         </div>
     </section>
 
+    <section id="iletisim" class="card profile-section" aria-labelledby="contact-title">
+        <h2 id="contact-title">Telefon ve adres</h2>
+        <p class="muted">İsteğe bağlıdır; yalnızca kredi satın alırken ödeme ve fatura için kullanılır. Kimlik numarası istemeyiz; kart bilginiz bizde saklanmaz.</p>
+        <form class="form" th:action="@{/app/profile/contact}" method="post">
+            <div class="form-row">
+                <div class="field">
+                    <label for="phone">Cep telefonu</label>
+                    <input id="phone" name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="05XX XXX XX XX" required
+                           th:value="${contact.phone}" th:attr="aria-invalid=${contactProblem == 'phone'} ? 'true' : null">
+                </div>
+                <div class="field">
+                    <label for="city">İl</label>
+                    <input id="city" name="city" type="text" maxlength="50" autocomplete="address-level1" required
+                           th:value="${contact.city}" th:attr="aria-invalid=${contactProblem == 'city'} ? 'true' : null">
+                </div>
+            </div>
+            <div class="field">
+                <label for="address">Adres</label>
+                <textarea id="address" name="address" rows="3" minlength="10" maxlength="300" autocomplete="street-address" required aria-describedby="address-hint"
+                          th:text="${contact.address}" th:attr="aria-invalid=${contactProblem == 'address'} ? 'true' : null"></textarea>
+                <p class="hint" id="address-hint">İlçe, mahalle, sokak ve kapı numarası.</p>
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-primary" type="submit" th:text="${hasContact} ? 'Değişiklikleri kaydet' : 'Ekle'">Ekle</button>
+                <button class="btn btn-ghost" type="submit" formnovalidate th:formaction="@{/app/profile/contact/delete}" th:if="${hasContact}">Telefon ve adresi sil</button>
+            </div>
+        </form>
+    </section>
+
     <!-- Sonraki adımlarda doldurulacak bölümler -->
     <section id="kullanim" class="card profile-section" aria-labelledby="usage-title">
         <h2 id="usage-title">Kullanım</h2>
@@ -97,7 +127,7 @@
             <a class="btn btn-secondary" th:href="@{/app/profile/export}" download="masal-dunyasi-verilerim.json">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Verilerimi indir</a>
         </div>
-        <p class="hint">İndirilen dosya: hesap bilgileriniz, çocuklarınızın takma adları ve masallarınızın başlık ve metinleri (JSON). Resim ve sesler dahil değildir.</p>
+        <p class="hint">İndirilen dosya: hesap ve iletişim bilgileriniz, siparişleriniz, kredi hareketleriniz, çocuklarınızın takma adları ve masallarınızın başlık ve metinleri (JSON). Resim ve sesler dahil değildir.</p>
     </section>
 
     <!-- Tehlikeli bölge: hesabı kalıcı silme. Onay penceresi (dialog) iki güvence ister: "SİL" ve parola. -->
@@ -113,7 +143,7 @@
             <div id="delete-desc">
                 <p>Şunların hepsi silinecek:</p>
                 <ul class="delete-list">
-                    <li>Hesabınız ve giriş bilgileriniz</li>
+                    <li>Hesabınız, giriş bilgileriniz, telefon ve adresiniz</li>
                     <li>Bütün çocuk profilleri</li>
                     <li>Bütün masallar, sahne resimleri ve seslendirmeler (yayımlanmış olanlar hariç)</li>
                     <li>Kendi oluşturduğunuz karakterler ve paylaşımlar</li>

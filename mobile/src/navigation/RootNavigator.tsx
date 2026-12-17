@@ -12,7 +12,9 @@ import ChildrenScreen from '../screens/children/ChildrenScreen';
 import CreateStoryScreen from '../screens/create/CreateStoryScreen';
 import StoryProgressScreen from '../screens/create/StoryProgressScreen';
 import HomeScreen from '../screens/home/HomeScreen';
+import BillingContactScreen from '../screens/profile/BillingContactScreen';
 import ChangePasswordScreen from '../screens/profile/ChangePasswordScreen';
+import CreditsScreen from '../screens/profile/CreditsScreen';
 import DeleteAccountScreen from '../screens/profile/DeleteAccountScreen';
 import EditNameScreen from '../screens/profile/EditNameScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -68,6 +70,8 @@ export default function RootNavigator() {
           <RootStack.Screen name="Tabs" component={MainTabs} />
           <RootStack.Screen name="ChildForm" component={ChildFormScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="EditName" component={EditNameScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="BillingContact" component={BillingContactScreen} options={{ animation: 'slide_from_right' }} />
+          <RootStack.Screen name="Credits" component={CreditsScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ animation: 'slide_from_right' }} />
           <RootStack.Screen

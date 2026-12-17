@@ -149,7 +149,10 @@ Expo'ya özel skill'ler proje saf React Native olduğu için kaldırıldı.
    dışa aktarma, hesap silme) uçları + testleri.
 8. ✅ **Ana sayfa:** son masallar, çocuk kısayolları, kalan hak.
 9. ✅ **Profil:** hesap bilgileri, kullanım, gizlilik, çıkış, hesap silme.
-10. **Cila:** boş/yükleme/hata durumları, hareket, erişilebilirlik ve performans denetimi, farklı ekran boyutları.
+10. ✅ **Cila:** boş/yükleme/hata durumları, hareket, erişilebilirlik ve performans denetimi, farklı ekran boyutları.
+    (17 Aralık 2026; performans yalnızca geliştirme derlemesinde ölçüldü, yayın derlemesinde yinelenmeli.)
+    **Krediler ekranı** ✅ (17 Aralık 2026): paketler, tarayıcıda ödeme, uygulamaya dönüş, sipariş geçmişi. Sunucu ayarı
+    `MOBILE_WEB_CHECKOUT` kapalıyken uygulamada hiç görünmez; mağaza sürümünde kapalı kalır (`odeme_ve_paket_plani.md`).
 11. **Gerçek cihaz ve yayın** (istenirse): Android SDK ile telefonda deneme, simge, açılış ekranı,
     imzalı Android derlemesi (APK/AAB); iOS için Xcode (Mac gerekir).
 

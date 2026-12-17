@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Ödeme sonucu')}"></th:block>
+</head>
+<body>
+<svg th:replace="~{fragments/layout :: icons}"></svg>
+<!-- iyzico'dan dönüş. Oturumsuz sayfadır: menü ve form yoktur, kişisel bilgi gösterilmez. Beklerken kendini yeniler. -->
+<main id="main" class="auth" th:with="paid=${order.status == 'PAID'}, pending=${order.status == 'PENDING'}">
+    <meta http-equiv="refresh" content="8" th:if="${pending}">
+    <div class="card" style="text-align:center" role="status">
+        <svg class="apple" aria-hidden="true" style="width:64px;height:64px;color:var(--red);margin:0 auto var(--space-3)"><use href="#apple"/></svg>
+        <th:block th:if="${paid}">
+            <h1>Ödeme alındı</h1>
+            <p><strong th:text="'+' + ${order.storyCredits} + ' masal kredisi'">+5 masal kredisi</strong> hesabınıza eklendi.</p>
+        </th:block>
+        <th:block th:if="${pending}">
+            <h1>Ödemeniz kontrol ediliyor</h1>
+            <p>Sonuç gelince bu sayfa kendiliğinden yenilenir. Sayfayı kapatsanız da ödeme alındıysa krediniz yüklenir.</p>
+        </th:block>
+        <th:block th:if="${order.status == 'REFUNDED'}">
+            <h1>Ödeme iade edildi</h1>
+            <p>Bu siparişin kredileri hesabınızdan geri alındı.</p>
+        </th:block>
+        <th:block th:if="${order.status == 'FAILED' or order.status == 'EXPIRED'}">
+            <h1>Ödeme tamamlanmadı</h1>
+            <p>Kredi yüklenmedi. Kartınızı kontrol edip yeniden deneyebilirsiniz.</p>
+        </th:block>
+        <p class="muted" th:text="${order.packageName} + ' · ' + ${order.amount}">Paket · tutar</p>
+        <p class="hint" th:text="'Sipariş no: ' + ${order.orderNo}">Sipariş no</p>
+        <div class="btn-row" style="justify-content:center;margin-top:var(--space-5)">
+            <a class="btn btn-primary" href="masaldunyasi://odeme" th:if="${fromApp}">Uygulamaya dön</a>
+            <a class="btn btn-primary" th:href="@{/app/credits}" th:unless="${fromApp}">Kredilerime dön</a>
+            <a class="btn btn-secondary" th:href="@{/app/stories/new}" th:if="${paid and !fromApp}">Yeni masal oluştur</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,5 +1,11 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -65,6 +71,9 @@ type Data = {
 };
 
 export default function HomeScreen() {
+  // büyük yazıda adlar kesilmesin diye kutular yazıyla birlikte genişler
+  const { fontScale } = useWindowDimensions();
+  const tile = { width: 80 * Math.min(Math.max(fontScale, 1), 1.6) };
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [data, setData] = useState<Data | null>(null);
@@ -128,7 +137,11 @@ export default function HomeScreen() {
           </View>
         ) : null}
         {data && isBlocked(data.account) ? (
-          <AccountGate account={data.account} onRecheck={recheck} />
+          <AccountGate
+            account={data.account}
+            onRecheck={recheck}
+            onBuy={() => navigation.navigate('Credits')}
+          />
         ) : null}
 
         <View style={styles.hero}>
@@ -166,6 +179,7 @@ export default function HomeScreen() {
                   }
                   style={({ pressed }) => [
                     styles.child,
+                    tile,
                     pressed && styles.pressed,
                   ]}
                 >
@@ -181,6 +195,7 @@ export default function HomeScreen() {
                 onPress={() => navigation.navigate('ChildForm')}
                 style={({ pressed }) => [
                   styles.child,
+                  tile,
                   pressed && styles.pressed,
                 ]}
               >
@@ -266,7 +281,6 @@ const styles = StyleSheet.create({
   heroNote: { ...type.label, color: colors.surfaceMuted, textAlign: 'center' },
   children: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   child: {
-    width: 80,
     alignItems: 'center',
     gap: spacing.xxs,
     paddingVertical: spacing.xs,

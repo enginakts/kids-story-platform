@@ -26,6 +26,9 @@ export type RootStackParamList = {
   /** child verilirse düzenleme, verilmezse yeni profil. */
   ChildForm: { child: Child } | undefined;
   EditName: { account: Account };
+  BillingContact: undefined;
+  /** Kredi paketleri ve satın alma geçmişi. */
+  Credits: undefined;
   ChangePassword: undefined;
   DeleteAccount: undefined;
 };

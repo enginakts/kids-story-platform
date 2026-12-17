@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -25,7 +26,8 @@ import java.util.Map;
  * Ebeveyn profili (/app/profile): hesap bilgileri, parola değiştirme, veri dışa aktarma (KVKK) ve hesabı silme.
  * Hesap silme tek bir veritabanı işlemidir: ebeveyn satırı silinince bağlı her şey veritabanı kuralıyla (ON DELETE CASCADE)
  * silinir: çocuk profilleri, masallar, sahneler, üretim işleri, cüzdan ve kredi geçmişi, oturum ve doğrulama tokenları,
- * onay kayıtları, ebeveynin kendi karakterleri ve sohbet kayıtları. Dosyalar (görsel, ses, karakter portresi) işlem
+ * onay kayıtları, ebeveynin kendi karakterleri ve sohbet kayıtları. Siparişler (payment_orders) mali kayıt
+ * olarak kalır, kişisel veri içermez ve ebeveynle bağı kopar (V23). Dosyalar (görsel, ses, karakter portresi) işlem
  * başarıyla bittikten sonra diskten silinir; işlem geri alınırsa hiçbir dosyaya dokunulmaz.
  * Yapay zekâ kullanım kayıtları (ai_usage_events) kişisel veri içermez; masal bağlantısı kopar ve anonim kalır (karar).
  * Yayımlanmış masallar (Keşfet) silinmez, sahipsiz kalır (V15): çocuğun adı metinlerde nötr bir adla değiştirilir ve
@@ -97,7 +99,8 @@ public class ProfileService {
     }
 
     /**
-     * KVKK "verilerimi indir": hesap bilgisi, çocukların takma adı ve yaşı, masal başlıkları ve sahne metinleri.
+     * KVKK "verilerimi indir": hesap bilgisi, telefon ve adres, çocukların takma adı ve yaşı, masal başlıkları ve sahne metinleri,
+     * siparişler ve kredi hareketleri.
      * Görseller, sesler ve iç kimlikler dahil edilmez.
      */
     @Transactional(readOnly = true)
@@ -107,6 +110,8 @@ public class ProfileService {
         out.put("olusturulma", OffsetDateTime.now().toString());
         out.put("hesap", new LinkedHashMap<>(Map.of("ad", o.firstName(), "soyad", o.lastName(), "eposta", o.email(),
                 "uyelikTarihi", o.memberSince().toString())));
+        out.put("iletisim", jdbc.query("SELECT phone, city, address FROM billing_contacts WHERE parent_id = ?", rs -> rs.next()
+                ? Map.of("telefon", rs.getString("phone"), "il", rs.getString("city"), "adres", rs.getString("address")) : null, parentId));
         List<Map<String, Object>> children = new ArrayList<>();
         jdbc.query("""
                 SELECT id, name, age, favorite_animals, favorite_colors, special_interests
@@ -121,6 +126,29 @@ public class ProfileService {
             children.add(c);
         }, parentId);
         out.put("cocuklar", children);
+        out.put("siparisler", jdbc.query("""
+                SELECT order_no, status, channel, amount_kurus, currency, created_at
+                FROM payment_orders WHERE parent_id = ? ORDER BY created_at""", (rs, i) -> {
+            Map<String, Object> order = new LinkedHashMap<>();
+            order.put("siparisNo", rs.getString("order_no"));
+            order.put("durum", rs.getString("status"));
+            order.put("kanal", rs.getString("channel"));
+            order.put("tutar", BigDecimal.valueOf(rs.getInt("amount_kurus"), 2));
+            order.put("paraBirimi", rs.getString("currency"));
+            order.put("tarih", rs.getTimestamp("created_at").toInstant().toString());
+            return order;
+        }, parentId));
+        out.put("krediHareketleri", jdbc.query("""
+                SELECT t.story_credit_amount, t.interactive_credit_amount, t.description, t.created_at
+                FROM credit_transactions t JOIN credit_wallets w ON w.id = t.wallet_id
+                WHERE w.parent_id = ? ORDER BY t.created_at, t.id""", (rs, i) -> {
+            Map<String, Object> movement = new LinkedHashMap<>();
+            movement.put("masalKredisi", rs.getInt("story_credit_amount"));
+            movement.put("etkilesimliKredi", rs.getInt("interactive_credit_amount"));
+            movement.put("aciklama", rs.getString("description"));
+            movement.put("tarih", rs.getTimestamp("created_at").toInstant().toString());
+            return movement;
+        }, parentId));
         return out;
     }
 

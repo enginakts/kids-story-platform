@@ -16,7 +16,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'DeleteAccount'>;
 
 /** Web'deki silme penceresiyle aynı kapsam. */
 const DELETED = [
-  'Hesabınız ve giriş bilgileriniz',
+  'Hesabınız, giriş bilgileriniz, telefon ve adresiniz',
   'Bütün çocuk profilleri',
   'Bütün masallar, sahne resimleri ve seslendirmeler (yayımlanmış olanlar hariç)',
   'Kendi oluşturduğunuz karakterler ve paylaşımlar',

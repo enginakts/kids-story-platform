@@ -8,7 +8,13 @@ import lombok.Setter;
 @Entity @Table(name = "credit_transactions")
 public class CreditTransaction extends CreatedEntity {
 
-    public enum Type { WELCOME_BONUS, SUBSCRIPTION_RENEWAL, STORY_SPEND, REFUND, ADMIN_ADJUSTMENT }
+    public enum Type {
+        WELCOME_BONUS, SUBSCRIPTION_RENEWAL, STORY_SPEND, REFUND, ADMIN_ADJUSTMENT,
+        /** Doğrulanmış ödemeyle gelen kredi. */
+        PURCHASE,
+        /** Ödeme iadesi ya da kart itirazı sonrası geri alınan kredi. */
+        REVERSAL
+    }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "wallet_id", nullable = false)
@@ -17,6 +23,11 @@ public class CreditTransaction extends CreatedEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "story_id")
     private Story story;
+
+    /** PURCHASE ve REVERSAL hareketlerinde dolu; bir sipariş için her birinden en çok bir tane olabilir. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "order_id")
+    private PaymentOrder order;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "transaction_type", nullable = false, length = 50)

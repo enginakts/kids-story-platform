@@ -4,6 +4,7 @@ import com.kidstory.backend.entity.CreditTransaction;
 import com.kidstory.backend.entity.CreditWallet;
 import com.kidstory.backend.entity.Parent;
 import com.kidstory.backend.entity.ParentSubscription;
+import com.kidstory.backend.entity.PaymentOrder;
 import com.kidstory.backend.entity.Story;
 import com.kidstory.backend.entity.SubscriptionPlan;
 import com.kidstory.backend.exception.InsufficientCreditsException;
@@ -14,6 +15,7 @@ import com.kidstory.backend.repository.ParentSubscriptionRepository;
 import com.kidstory.backend.repository.SubscriptionPlanRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
@@ -70,7 +72,7 @@ public class BillingService {
     @Transactional
     public void refundStoryCredit(Long parentId, Story story) {
         CreditWallet wallet = wallets.findByParentId(parentId).orElseThrow();
-        wallet.setStoryCreditBalance(wallet.getStoryCreditBalance() + 1);
+        wallet.addStoryCredits(1);
         record(wallet, story, CreditTransaction.Type.REFUND, 1, 0, "Masal oluşturulamadı, kredi iadesi");
     }
 
@@ -78,12 +80,34 @@ public class BillingService {
     @Transactional
     public CreditWallet grantStoryCredits(Long parentId, int amount, String description) {
         CreditWallet wallet = wallets.findByParentId(parentId).orElseThrow(() -> new NotFoundException("Cüzdan bulunamadı"));
-        wallet.setStoryCreditBalance(wallet.getStoryCreditBalance() + amount);
+        wallet.addStoryCredits(amount);
         record(wallet, null, CreditTransaction.Type.ADMIN_ADJUSTMENT, amount, 0, description);
         return wallet;
     }
 
-    private void record(CreditWallet wallet, Story story, CreditTransaction.Type type, int storyAmount,
+    /** Ödenen siparişin kredisini yazar. Yalnızca PaymentOrderService, siparişi kilitleyip doğruladıktan sonra çağırır. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addPurchasedCredits(PaymentOrder order) {
+        CreditWallet wallet = lockedWallet(order);
+        wallet.addStoryCredits(order.storyCredits());
+        record(wallet, null, CreditTransaction.Type.PURCHASE, order.storyCredits(), 0, "Kredi paketi, sipariş " + order.getOrderNo())
+                .setOrder(order);
+    }
+
+    /** İade edilen siparişin kredisini geri alır; harcanmış kısım cüzdana borç yazılır. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reversePurchasedCredits(PaymentOrder order) {
+        CreditWallet wallet = lockedWallet(order);
+        wallet.takeBackStoryCredits(order.storyCredits());
+        record(wallet, null, CreditTransaction.Type.REVERSAL, -order.storyCredits(), 0, "Ödeme iadesi, sipariş " + order.getOrderNo())
+                .setOrder(order);
+    }
+
+    private CreditWallet lockedWallet(PaymentOrder order) {
+        return wallets.findForUpdate(order.getParent().getId()).orElseThrow(() -> new NotFoundException("Cüzdan bulunamadı"));
+    }
+
+    private CreditTransaction record(CreditWallet wallet, Story story, CreditTransaction.Type type, int storyAmount,
                         int interactiveAmount, String description) {
         CreditTransaction transaction = new CreditTransaction();
         transaction.setWallet(wallet);
@@ -92,6 +116,6 @@ public class BillingService {
         transaction.setStoryCreditAmount(storyAmount);
         transaction.setInteractiveCreditAmount(interactiveAmount);
         transaction.setDescription(description);
-        transactions.save(transaction);
+        return transactions.save(transaction);
     }
 }

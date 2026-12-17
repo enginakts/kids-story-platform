@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -48,7 +49,12 @@ export default function ConfirmDialog({
       onRequestClose={cancel}
     >
       <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
-        <View style={styles.card} accessibilityViewIsModal>
+        <ScrollView
+          accessibilityViewIsModal
+          keyboardShouldPersistTaps="handled"
+          style={styles.card}
+          contentContainerStyle={styles.content}
+        >
           <Text style={styles.title} accessibilityRole="header">
             {title}
           </Text>
@@ -69,7 +75,7 @@ export default function ConfirmDialog({
               onPress={cancel}
             />
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -83,14 +89,15 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     backgroundColor: colors.backdrop,
   },
+  // küçük ekranda, büyük yazıda ya da klavye açıkken sığmazsa içi kayar
   card: {
+    flexGrow: 0,
     width: '100%',
     maxWidth: 420,
-    padding: spacing.lg,
-    gap: spacing.sm,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
   },
+  content: { padding: spacing.lg, gap: spacing.sm },
   title: { ...type.heading, color: colors.ink },
   text: { ...type.body, color: colors.inkMuted },
   actions: { gap: spacing.sm, marginTop: spacing.sm },

@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -254,6 +255,68 @@ class ProfileFlowTests {
                 .andExpect(status().isNoContent());
         assertThat(count("SELECT count(*) FROM parents WHERE id = ?", parentId)).isZero();
         mvc.perform(get("/api/v1/account").header("Authorization", token)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void phoneAndAddressCanBeAddedChangedAndDeletedOnWeb() throws Exception {
+        mvc.perform(get("/app/profile").session(session)).andExpect(content().string(containsString("Telefon ve adres")))
+                .andExpect(content().string(not(containsString("Telefon ve adresi sil"))));
+        mvc.perform(post("/app/profile/contact").session(session).with(csrf()).param("phone", "0212 555 44 33")
+                        .param("city", "İzmir").param("address", "Çiçek Mah. 5. Sok. No:3"))
+                .andExpect(redirectedUrl("/app/profile#iletisim")).andExpect(flash().attribute("contactProblem", "phone"));
+        // Hatalı gönderimde yazılanlar kaybolmaz
+        mvc.perform(get("/app/profile").session(session)).andExpect(content().string(containsString("value=\"0212 555 44 33\"")))
+                .andExpect(content().string(containsString("Çiçek Mah. 5. Sok. No:3</textarea>")));
+        mvc.perform(get("/app/profile").session(session)).andExpect(content().string(not(containsString("0212 555 44 33"))));
+        assertThat(count("SELECT count(*) FROM billing_contacts WHERE parent_id = ?", parentId)).isZero();
+
+        mvc.perform(post("/app/profile/contact").session(session).with(csrf()).param("phone", "+90 (555) 123-45-67")
+                        .param("city", " İzmir ").param("address", "Çiçek Mah.\r\n5. Sok.   No:3 <b>"))
+                .andExpect(flash().attributeExists("notice"));
+        assertThat(jdbc.queryForObject("SELECT phone || '|' || city || '|' || address FROM billing_contacts WHERE parent_id = ?",
+                String.class, parentId)).isEqualTo("+905551234567|İzmir|Çiçek Mah. 5. Sok. No:3 <b>");
+        mvc.perform(get("/app/profile").session(session)).andExpect(content().string(containsString("0555 123 45 67")))
+                .andExpect(content().string(containsString("No:3 &lt;b&gt;</textarea>")))
+                .andExpect(content().string(containsString("Telefon ve adresi sil")));
+
+        mvc.perform(post("/app/profile/contact").session(session).with(csrf()).param("phone", "5321112233")
+                .param("city", "Ankara").param("address", "Gül Mah. 1. Cad. No:8")).andExpect(flash().attributeExists("notice"));
+        mvc.perform(get("/app/profile/export").session(session)).andExpect(jsonPath("$.iletisim.telefon").value("+905321112233"))
+                .andExpect(jsonPath("$.iletisim.il").value("Ankara"));
+        assertThat(count("SELECT count(*) FROM billing_contacts WHERE parent_id = ?", parentId)).isEqualTo(1);
+
+        mvc.perform(get("/app/profile").session(session));
+        mvc.perform(post("/app/profile/contact/delete").session(session).with(csrf())).andExpect(flash().attributeExists("notice"));
+        assertThat(count("SELECT count(*) FROM billing_contacts WHERE parent_id = ?", parentId)).isZero();
+    }
+
+    @Test
+    void phoneAndAddressOverApi() throws Exception {
+        String path = "/api/v1/account/billing-contact";
+        String token = "Bearer " + JsonPath.read(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD))).andReturn().getResponse().getContentAsString(),
+                "$.accessToken");
+        String valid = "{\"phone\":\"05551234567\",\"city\":\"İzmir\",\"address\":\"Çiçek Mah. 5. Sok. No:3\"}";
+
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", token)).andExpect(status().isNoContent());
+        for (String[] bad : new String[][]{{"05551234567", "555123", "phone"}, {"İzmir", "35", "city"}, {"Çiçek Mah. 5. Sok. No:3", "No:3", "address"}}) {
+            mvc.perform(put(path).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(valid.replace(bad[0], bad[1])))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors." + bad[2]).exists());
+        }
+        mvc.perform(put(path).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(path).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(valid))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("0555 123 45 67"));
+        mvc.perform(get(path).header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.city").value("İzmir"));
+        mvc.perform(delete(path).header("Authorization", token)).andExpect(status().isNoContent());
+        mvc.perform(delete(path).header("Authorization", token)).andExpect(status().isNoContent());
+
+        // Hesap silinince telefon ve adres de silinir
+        mvc.perform(put(path).header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(valid)).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/account/delete").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"confirmWord\":\"SİL\",\"password\":\"%s\"}".formatted(PASSWORD))).andExpect(status().isNoContent());
+        assertThat(count("SELECT count(*) FROM billing_contacts WHERE parent_id = ?", parentId)).isZero();
     }
 
     private long storyWithScene() throws Exception {

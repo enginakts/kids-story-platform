@@ -1,7 +1,9 @@
 package com.kidstory.backend.controller;
 
+import com.kidstory.backend.dto.BillingContactDto;
 import com.kidstory.backend.exception.FieldValidationException;
 import com.kidstory.backend.security.AppUser;
+import com.kidstory.backend.service.BillingContactService;
 import com.kidstory.backend.service.ProfileService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,6 +39,7 @@ import java.util.Map;
 public class ProfilePageController {
 
     private final ProfileService profile;
+    private final BillingContactService contacts;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     @GetMapping
@@ -44,6 +47,11 @@ public class ProfilePageController {
         ProfileService.Overview o = profile.overview(user.id());
         model.addAttribute("user", user);
         model.addAttribute("profile", o);
+        BillingContactDto saved = contacts.find(user.id()).orElse(null);
+        model.addAttribute("hasContact", saved != null);
+        if (!model.containsAttribute("contact")) { // hatalı gönderimde yazılanlar korunur
+            model.addAttribute("contact", saved != null ? saved : new BillingContactDto("", "", ""));
+        }
         model.addAttribute("memberSince", DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("tr"))
                 .format(LocalDate.ofInstant(o.memberSince(), ZoneId.of("Europe/Istanbul"))));
         return "app/profile";
@@ -61,6 +69,27 @@ public class ProfilePageController {
             redirect.addFlashAttribute("problem", e.getMessage());
         }
         return "redirect:/app/profile#hesap";
+    }
+
+    /** Ödeme ve fatura için telefon ve adres: ilk kez ekler ya da kayıtlı olanı değiştirir. */
+    @PostMapping("/contact")
+    String saveContact(@AuthenticationPrincipal AppUser user, BillingContactDto contact, RedirectAttributes redirect) {
+        try {
+            contacts.save(user.id(), contact);
+            redirect.addFlashAttribute("notice", "Telefon ve adres kaydedildi.");
+        } catch (FieldValidationException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+            redirect.addFlashAttribute("contactProblem", e.getField());
+            redirect.addFlashAttribute("contact", contact);
+        }
+        return "redirect:/app/profile#iletisim";
+    }
+
+    @PostMapping("/contact/delete")
+    String deleteContact(@AuthenticationPrincipal AppUser user, RedirectAttributes redirect) {
+        contacts.delete(user.id());
+        redirect.addFlashAttribute("notice", "Telefon ve adres silindi.");
+        return "redirect:/app/profile#iletisim";
     }
 
     @PostMapping("/password")

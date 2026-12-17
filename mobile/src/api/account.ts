@@ -11,6 +11,8 @@ export type Account = {
   stories: number;
   storyCredits: number;
   interactiveCredits: number;
+  /** Uygulamada kredi satın alma açık mı (sunucu ayarı). */
+  purchasesAvailable: boolean;
 };
 
 export const getAccount = () => api<Account>('/api/v1/account');
@@ -38,7 +40,21 @@ export async function changePassword(
   );
 }
 
-/** KVKK: hesap, çocuk ve masal metinleri (resim ve ses yok). */
+/** Ödeme ve fatura için telefon ve adres. */
+export type BillingContact = { phone: string; city: string; address: string };
+
+export const CITY_MAX = 50;
+export const ADDRESS_MAX = 300;
+
+const CONTACT = '/api/v1/account/billing-contact';
+/** Kayıt yoksa undefined döner. */
+export const getBillingContact = () => api<BillingContact | undefined>(CONTACT);
+export const saveBillingContact = (contact: BillingContact) =>
+  api<BillingContact>(CONTACT, { method: 'PUT', body: contact });
+export const deleteBillingContact = () =>
+  api<void>(CONTACT, { method: 'DELETE' });
+
+/** KVKK: hesap, iletişim, sipariş, çocuk ve masal metinleri (resim ve ses yok). */
 export const exportAccount = () => api<unknown>('/api/v1/account/export');
 
 /** Hesabı kalıcı olarak siler; confirmWord "SİL" olmalıdır. */

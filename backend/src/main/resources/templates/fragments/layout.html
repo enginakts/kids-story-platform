@@ -128,6 +128,8 @@
                     <svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Tüm masallar</span></a></li>
                 <li><a th:href="@{/app/stories/new}" th:attr="aria-current=${active == 'new'} ? 'page' : null">
                     <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Yeni masal</span></a></li>
+                <li><a th:href="@{/app/credits}" th:attr="aria-current=${active == 'credits'} ? 'page' : null">
+                    <svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Kredilerim</span></a></li>
                 <li><a th:href="@{/app/profile}" th:attr="aria-current=${active == 'profile'} ? 'page' : null">
                     <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>Profil</span></a></li>
             </ul>

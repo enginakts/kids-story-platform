@@ -45,9 +45,11 @@ import EmptyState from '../../components/EmptyState';
 import FormError from '../../components/FormError';
 import Screen from '../../components/Screen';
 import ScreenHeader from '../../components/ScreenHeader';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, radius, spacing, touch, type } from '../../theme';
 import AccountGate, { isBlocked } from './AccountGate';
+import StepIn from './StepIn';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateStory'>;
 
@@ -140,6 +142,8 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Draft>(INITIAL);
   const [step, setStep] = useState(0);
+  const [moved, setMoved] = useState(false); // ilk adım ekranla birlikte gelir, ayrıca canlanmaz
+  const reducedMotion = useReducedMotion();
   const [editing, setEditing] = useState(false); // özetten "Değiştir" ile gelindi
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -184,6 +188,7 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
 
   const goTo = (target: number, fromSummary = false) => {
     setStep(target);
+    setMoved(true);
     setEditing(fromSummary);
     setError(null);
   };
@@ -197,6 +202,7 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
       return;
     }
     setStep(editing ? SUMMARY : step - 1);
+    setMoved(true);
     setEditing(false);
     setError(null);
   }, [editing, navigation, step]);
@@ -205,11 +211,21 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) return false; // üstte krediler ekranı var
       back();
       return true;
     });
     return () => sub.remove();
-  }, [back]);
+  }, [back, navigation]);
+
+  // Krediler ekranından dönülünce bakiye yenilenir; alınamazsa eskisi kalır.
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        getAccount().then(setAccount, () => {});
+      }),
+    [navigation],
+  );
 
   const missing = () => {
     if (step === 0 && draft.childId === null) return 'Lütfen bir çocuk seçin';
@@ -310,6 +326,13 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
   }
 
   const recheck = async () => setAccount(await getAccount());
+  const gate = (
+    <AccountGate
+      account={account}
+      onRecheck={recheck}
+      onBuy={() => navigation.navigate('Credits')}
+    />
+  );
   const child = data.children.find(c => c.id === draft.childId);
   const primary = data.characters.find(c => c.id === draft.primaryCharacterId);
   const sides = data.characters.filter(c =>
@@ -358,7 +381,7 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
 
   const content: ReactNode[] = [
     <View key="child" style={styles.section}>
-      <AccountGate account={account} onRecheck={recheck} />
+      {gate}
       <ChoiceList label="Çocuk">
         {data.children.map(c => (
           <ChoiceCard
@@ -470,45 +493,47 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
         onClose={close}
         disabled={sending}
       />
-      <ScreenHeader
-        title={onSummary ? 'Her şey hazır mı?' : STEPS[step].title}
-        subtitle={
-          onSummary ? 'Seçimlerinizi gözden geçirin.' : STEPS[step].subtitle
-        }
-      />
-      {onSummary ? (
-        <View style={styles.section}>
-          <View style={styles.summary}>
-            {STEPS.map((s, i) => (
-              <Pressable
-                key={s.field}
-                accessibilityRole="button"
-                accessibilityLabel={`${s.name}: ${summary[i]}`}
-                accessibilityHint="Bu seçimi değiştirir"
-                disabled={sending}
-                onPress={() => goTo(i, true)}
-                style={({ pressed }) => [
-                  styles.summaryRow,
-                  i > 0 && styles.summaryLine,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View style={styles.summaryText}>
-                  <Text style={styles.summaryName}>{s.name}</Text>
-                  <Text style={styles.summaryValue}>{summary[i]}</Text>
-                </View>
-                <Text style={styles.change}>Değiştir</Text>
-              </Pressable>
-            ))}
+      <StepIn animate={moved && !reducedMotion}>
+        <ScreenHeader
+          title={onSummary ? 'Her şey hazır mı?' : STEPS[step].title}
+          subtitle={
+            onSummary ? 'Seçimlerinizi gözden geçirin.' : STEPS[step].subtitle
+          }
+        />
+        {onSummary ? (
+          <View style={styles.section}>
+            <View style={styles.summary}>
+              {STEPS.map((s, i) => (
+                <Pressable
+                  key={s.field}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${s.name}: ${summary[i]}`}
+                  accessibilityHint="Bu seçimi değiştirir"
+                  disabled={sending}
+                  onPress={() => goTo(i, true)}
+                  style={({ pressed }) => [
+                    styles.summaryRow,
+                    i > 0 && styles.summaryLine,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.summaryText}>
+                    <Text style={styles.summaryName}>{s.name}</Text>
+                    <Text style={styles.summaryValue}>{summary[i]}</Text>
+                  </View>
+                  <Text style={styles.change}>Değiştir</Text>
+                </Pressable>
+              ))}
+            </View>
+            {gate}
+            <Text style={styles.note}>
+              Masal oluşturulamazsa krediniz otomatik iade edilir.
+            </Text>
           </View>
-          <AccountGate account={account} onRecheck={recheck} />
-          <Text style={styles.note}>
-            Masal oluşturulamazsa krediniz otomatik iade edilir.
-          </Text>
-        </View>
-      ) : (
-        content[step]
-      )}
+        ) : (
+          content[step]
+        )}
+      </StepIn>
       <ConfirmDialog
         visible={leaving}
         title="Sihirbazdan çıkılsın mı?"

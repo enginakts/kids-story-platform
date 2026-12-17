@@ -1764,3 +1764,14 @@ body.story-full:has(.story-stage.is-paged) main.story-page { max-width: none; wi
     .key-table td:nth-child(6) .btn { width: 100%; min-height: 44px; }
     .key-service .table-wrap { border: 0; padding: 0; }
 }
+
+/* ---------- Kredi paketleri ---------- */
+.package-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); margin: var(--space-4) 0; padding: 0; list-style: none; }
+@media (min-width: 700px) { .package-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+.package { display: grid; gap: var(--space-2); grid-template-rows: auto auto auto 1fr auto; }
+.package h3, .package p { margin: 0; }
+.package-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.package-price strong { font-size: 32px; }
+.package-price s { color: var(--ink-soft); }
+.package .btn { width: 100%; min-height: 48px; margin-top: var(--space-2); }
+.profile-page > section > h2 { margin-top: var(--space-6); }

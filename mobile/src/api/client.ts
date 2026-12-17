@@ -3,7 +3,8 @@ import { clearTokens, loadTokens, saveTokens, type Tokens } from './tokenStore';
 
 /**
  * Backend istemcisi. Her isteğe erişim belirtecini ekler; süresi dolmuşsa (ya da 401 gelirse)
- * yenileme belirteciyle bir kez yeniler. Yenileme de başarısızsa oturum kapatılır.
+ * yenileme belirteciyle bir kez yeniler. Oturum yalnızca sunucu yenilemeyi reddederse kapatılır;
+ * bağlantı sorunu ya da geçici sunucu hatası oturumu düşürmez.
  */
 
 export type AuthResponse = {
@@ -31,8 +32,28 @@ export function errorMessage(e: unknown): string {
     : 'Bir şeyler ters gitti. Lütfen tekrar deneyin.';
 }
 
+type RefreshResult = 'ok' | 'rejected' | 'unreachable';
+
+/** Yanıt vermeyen sunucuda ekran sonsuza dek beklemesin. */
+const TIMEOUT_MS = 45_000;
+
+const unreachable = () =>
+  new ApiError(0, 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+
+/** İsteği gönderip gövdeyi okur; bağlantı kopar ya da süre dolarsa reddeder. */
+async function request(url: string, init: RequestInit) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    return { ok: res.ok, status: res.status, text: await res.text() };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let tokens: Tokens | null = null;
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<RefreshResult> | null = null;
 let onSignedOut: (() => void) | null = null;
 
 /** Oturum düştüğünde (yenileme başarısız) çağrılır. */
@@ -68,22 +89,27 @@ export async function endSession() {
   }
 }
 
-async function refresh(): Promise<boolean> {
-  if (!tokens) return false;
+async function refresh(): Promise<RefreshResult> {
+  if (!tokens) return 'rejected';
   if (!refreshing) {
     const refreshToken = tokens.refreshToken;
     refreshing = (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        const res = await request(`${API_BASE_URL}/api/v1/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
         });
-        if (!res.ok) return false;
-        await startSession((await res.json()) as AuthResponse);
-        return true;
+        if (!res.ok)
+          return [400, 401, 403].includes(res.status)
+            ? 'rejected'
+            : 'unreachable';
+        // beklerken çıkış yapıldıysa eski oturumu geri getirme
+        if (tokens?.refreshToken !== refreshToken) return 'unreachable';
+        await startSession(JSON.parse(res.text) as AuthResponse);
+        return 'ok';
       } catch {
-        return false;
+        return 'unreachable';
       } finally {
         refreshing = null;
       }
@@ -92,18 +118,18 @@ async function refresh(): Promise<boolean> {
   return refreshing;
 }
 
-async function toError(res: Response): Promise<ApiError> {
+function toError(status: number, text: string): ApiError {
   let message = 'Bir şeyler ters gitti. Lütfen tekrar deneyin.';
   let fieldErrors: Record<string, string> = {};
   try {
-    const body = await res.json();
+    const body = JSON.parse(text);
     if (typeof body?.detail === 'string' && body.detail) message = body.detail;
     if (body?.errors && typeof body.errors === 'object')
       fieldErrors = body.errors;
   } catch {
     // gövde JSON değil
   }
-  return new ApiError(res.status, message, fieldErrors);
+  return new ApiError(status, message, fieldErrors);
 }
 
 /** api() dışındaki istekler (sahne resmi ve sesi) için güncel oturum başlığı. */
@@ -118,33 +144,31 @@ export async function api<T>(
   path: string,
   { method = 'GET', body, auth = true }: Options = {},
 ): Promise<T> {
-  const send = () => {
+  const send = async () => {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (auth && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
-    return fetch(`${API_BASE_URL}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    try {
+      return await request(`${API_BASE_URL}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw unreachable();
+    }
   };
 
   if (auth && tokens && tokens.expiresAt - Date.now() < 30_000) {
     await refresh();
   }
 
-  let res: Response;
-  try {
-    res = await send();
-  } catch {
-    throw new ApiError(
-      0,
-      'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.',
-    );
-  }
+  let res = await send();
 
   if (res.status === 401 && auth && tokens) {
-    if (await refresh()) {
+    const result = await refresh();
+    if (result === 'unreachable') throw unreachable();
+    if (result === 'ok') {
       res = await send();
     } else {
       await endSession();
@@ -156,8 +180,7 @@ export async function api<T>(
     }
   }
 
-  if (!res.ok) throw await toError(res);
+  if (!res.ok) throw toError(res.status, res.text);
   // Gövdesiz yanıtlarda (204, bazı 202) undefined döner; POST /stories 202 ile masal özetini döndürür.
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  return (res.text ? JSON.parse(res.text) : undefined) as T;
 }

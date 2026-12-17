@@ -9,10 +9,15 @@ import { colors, radius, spacing, type } from '../../theme';
 export const isBlocked = (account: Account) =>
   !account.emailVerified || account.storyCredits < 1;
 
-type Props = { account: Account; onRecheck: () => Promise<void> };
+type Props = {
+  account: Account;
+  onRecheck: () => Promise<void>;
+  /** Kredi bitince paketler ekranını açar; düğme yalnızca satın alma açıksa görünür. */
+  onBuy?: () => void;
+};
 
 /** Kalan krediyi, engel varsa nedenini ve çözümünü gösterir. */
-export default function AccountGate({ account, onRecheck }: Props) {
+export default function AccountGate({ account, onRecheck, onBuy }: Props) {
   const [busy, setBusy] = useState<'resend' | 'recheck' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -50,6 +55,9 @@ export default function AccountGate({ account, onRecheck }: Props) {
             Her masal 1 kredi kullanır. Krediniz olmadan yeni masal
             oluşturulamaz.
           </Text>
+          {onBuy && account.purchasesAvailable ? (
+            <Button title="Kredi al" onPress={onBuy} />
+          ) : null}
         </>
       ) : (
         <>

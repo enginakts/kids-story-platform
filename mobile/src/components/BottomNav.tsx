@@ -127,6 +127,7 @@ export default function BottomNav({ state, descriptors, navigation }: BottomTabB
             { color: tint, fontSize: m.labelSize, lineHeight: m.labelLine },
           ]}
           numberOfLines={1}
+          allowFontScaling={false} // yazı boyutu ekran genişliğine göre seçilir; büyürse adlar üst üste biner
         >
           {label}
         </Text>
@@ -192,6 +193,7 @@ export default function BottomNav({ state, descriptors, navigation }: BottomTabB
             <Text
               style={[styles.centerLabel, { fontSize: m.labelSize, lineHeight: m.labelLine }]}
               numberOfLines={1}
+              allowFontScaling={false}
               importantForAccessibility="no"
               accessibilityElementsHidden
             >

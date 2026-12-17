@@ -99,7 +99,12 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.hairline,
   },
-  footerContent: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  // içerikle aynı hizada: 640'lık genişliğe içeriğin yan boşlukları dahildir
+  footerContent: {
+    width: '100%',
+    maxWidth: 640 - 2 * spacing.lg,
+    alignSelf: 'center',
+  },
   content: {
     flexGrow: 1,
     paddingTop: spacing.md,

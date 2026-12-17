@@ -2,7 +2,7 @@
 
 Bu doküman; 3-7 yaş çocuklar için ebeveyn denetimli, tek seferlik ve etkileşimli masal platformunun **1. Etabı (MVP)** için tasarlanan ilk 20 tablonun amacını, sütunlarını ve ilişkilerini Türkçe olarak açıklar.
 
-> **Durum:** Güncel ve bağlayıcı şema **29 tablodur** ve yalnızca Flyway dosyalarındadır (`backend/src/main/resources/db/migration`). Bu dokümanda DDL kodu yoktur. Bölüm 2 ve 3 ilk tasarımı anlatır; sonradan yapılan değişiklikler Bölüm 4'tedir. Sütun adlarında iki dil görünür: Türkçe ad açıklama içindir, parantez içindeki İngilizce ad veritabanındaki gerçek addır.
+> **Durum:** Güncel ve bağlayıcı şema **37 tablodur** ve yalnızca Flyway dosyalarındadır (`backend/src/main/resources/db/migration`). Bu dokümanda DDL kodu yoktur. Bölüm 2 ve 3 ilk tasarımı anlatır; sonradan yapılan değişiklikler Bölüm 4'tedir. Sütun adlarında iki dil görünür: Türkçe ad açıklama içindir, parantez içindeki İngilizce ad veritabanındaki gerçek addır.
 
 
 ---
@@ -106,7 +106,7 @@ Bu doküman; 3-7 yaş çocuklar için ebeveyn denetimli, tek seferlik ve etkile�
 
 ## 4. Proje Tanımına Göre Şema Güncellemeleri
 
-Güncel ve bağlayıcı şema Flyway dosyalarıdır: `backend/src/main/resources/db/migration`. Yukarıdaki 20 tablo korunmuş, aşağıdaki değişiklikler yapılmıştır. Toplam 29 tablo vardır.
+Güncel ve bağlayıcı şema Flyway dosyalarıdır: `backend/src/main/resources/db/migration`. Yukarıdaki 20 tablo korunmuş, aşağıdaki değişiklikler yapılmıştır. Toplam 37 tablo vardır.
 
 ### Eklenen tablolar
 
@@ -121,6 +121,14 @@ Güncel ve bağlayıcı şema Flyway dosyalarıdır: `backend/src/main/resources
 | `parent_consents` | Ticari ürün için KVKK ve ebeveyn onayı kanıtı |
 | `chat_sessions` | Final: masal sonrası sohbet oturumu |
 | `chat_messages` | Final: sohbet mesajları ve işaretleme |
+| `library_images` | Karakter ve mekân kütüphanesinin resimleri |
+| `ai_usage_events` | Yapay zekâ kullanım raporu (anonim) |
+| `api_key_states` | API anahtarlarının durumu (anahtarın kendisi yazılmaz) |
+| `credit_packages` | Satılan kredi paketleri (V23; onaylanan üç paket, üstü çizili fiyat ve rozet V25; hepsi kapalı başlar) |
+| `payment_orders` | Her satın alma girişimi; hesap silinince kişiyle bağı kopar, mali kayıt kalır |
+| `payment_order_items` | Sipariş kalemleri; fiyat ve kredi sipariş anında dondurulur |
+| `payment_events` | Siparişin olay günlüğü (kart verisi yazılmaz) |
+| `billing_contacts` | Ödeme ve fatura için telefon ve adres (V24; isteğe bağlı, hesapla birlikte silinir) |
 
 ### Değişen sütunlar
 
@@ -133,6 +141,9 @@ Güncel ve bağlayıcı şema Flyway dosyalarıdır: `backend/src/main/resources
 | `stories` | Veritabanı kısıtı eklendi | Onaysız masal yayımlanamaz |
 | `credit_wallets` | `version` ve negatif bakiye kısıtı | Eşzamanlı çift harcama engeli |
 | `credit_transactions` | `story_id` eklendi | Harcama ve iade masala bağlanır |
+| `credit_transactions` | `order_id` eklendi (V23) | Bir siparişe en çok bir yükleme ve bir geri alma yazılır |
+| `payment_orders` | `provider_token` eklendi (V25) | iyzico'nun geri dönüşü ve bildirimi siparişi bununla bulur |
+| `credit_wallets` | `story_credit_debt` eklendi (V23) | İade edilen ödemenin kredisi harcanmışsa borç yazılır |
 | `parent_subscriptions` | `end_date` boş olabilir | Süresiz ücretsiz plan |
 
 Ücretli planların fiyatı henüz belirlenmediği için `STANDARD_MONTHLY` ve `FAMILY_VIP` kapalı başlar.

@@ -60,6 +60,8 @@ function serve(
 }
 
 const navigation = {
+  isFocused: () => true,
+  addListener: jest.fn((_: string, _run: () => void) => () => {}),
   goBack: jest.fn(),
   replace: jest.fn(),
   popToTop: jest.fn(),

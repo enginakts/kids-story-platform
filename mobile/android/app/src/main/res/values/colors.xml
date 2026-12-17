@@ -1,0 +1,5 @@
+<resources>
+    <!-- src/theme.ts ile aynı değerler -->
+    <color name="background">#f2f0e4</color>
+    <color name="accent">#f24405</color>
+</resources>

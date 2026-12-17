@@ -42,6 +42,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
+    @ExceptionHandler(PaymentGatewayException.class)
+    ProblemDetail paymentGateway() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, PaymentGatewayException.USER_MESSAGE);
+    }
+
     @ExceptionHandler(EmailNotVerifiedException.class)
     ProblemDetail emailNotVerified(EmailNotVerifiedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());

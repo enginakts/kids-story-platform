@@ -25,10 +25,11 @@ import org.springframework.security.web.authentication.ExceptionMappingAuthentic
 import java.util.Map;
 
 /**
- * Üç ayrı güvenlik zinciri:
+ * Dört ayrı güvenlik zinciri:
  * 1) /api/** mobil REST API, JWT ile, oturumsuz.
  * 2) /admin/** yönetim paneli, yönetici tablosuna karşı form girişi.
- * 3) Geri kalan web arayüzü, ebeveyn tablosuna karşı form girişi ve CSRF koruması.
+ * 3) /payments/** ödeme dönüşü ve bildirimi, oturumsuz.
+ * 4) Geri kalan web arayüzü, ebeveyn tablosuna karşı form girişi ve CSRF koruması.
  */
 @Configuration
 public class SecurityConfig {
@@ -89,8 +90,23 @@ public class SecurityConfig {
                 .build();
     }
 
+    /**
+     * İstekler iyzico'dan gelir, çerez taşımaz. Oturumsuz olmalı: burada yeni oturum açılsaydı tarayıcıdaki oturum
+     * çerezinin üzerine yazılır ve ebeveyn ödemeden sonra hesabından çıkmış olurdu.
+     */
     @Bean
     @Order(3)
+    SecurityFilterChain paymentChain(HttpSecurity http) throws Exception {
+        return http
+                .securityMatcher("/payments/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+                .build();
+    }
+
+    @Bean
+    @Order(4)
     SecurityFilterChain webChain(HttpSecurity http,
                                  @Qualifier("parentAuthProvider") AuthenticationProvider provider) throws Exception {
         return http
