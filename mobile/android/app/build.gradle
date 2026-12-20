@@ -72,6 +72,21 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def hasUploadKey = ['MASAL_UPLOAD_STORE_FILE', 'MASAL_UPLOAD_STORE_PASSWORD',
+                    'MASAL_UPLOAD_KEY_ALIAS', 'MASAL_UPLOAD_KEY_PASSWORD'].every { project.hasProperty(it) }
+
+// Yükleme anahtarı tanımlı değilse yayın paketi (APK/AAB) derlenmez; açık bir hata verilir.
+gradle.taskGraph.whenReady { graph ->
+    def releasePackaging = graph.allTasks.any {
+        (it.name.startsWith('bundle') || it.name.startsWith('assemble') || it.name.startsWith('package')) && it.name.endsWith('Release')
+    }
+    if (releasePackaging && !hasUploadKey) {
+        throw new GradleException('Yayın derlemesi için yükleme anahtarı tanımlı değil. ' +
+                'MASAL_UPLOAD_STORE_FILE, MASAL_UPLOAD_STORE_PASSWORD, MASAL_UPLOAD_KEY_ALIAS ve ' +
+                'MASAL_UPLOAD_KEY_PASSWORD değerlerini ~/.gradle/gradle.properties dosyasına yazın (README).')
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -92,15 +107,24 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Play Store yükleme anahtarı. Bilgiler projede değil, ~/.gradle/gradle.properties dosyasındadır
+        // (README > "Play Store için yayın derlemesi").
+        if (hasUploadKey) {
+            release {
+                storeFile file(MASAL_UPLOAD_STORE_FILE)
+                storePassword MASAL_UPLOAD_STORE_PASSWORD
+                keyAlias MASAL_UPLOAD_KEY_ALIAS
+                keyPassword MASAL_UPLOAD_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Herkese açık hata ayıklama anahtarıyla imzalanmış bir yayın derlemesi Play'e yüklenmemeli.
+            signingConfig hasUploadKey ? signingConfigs.release : null
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

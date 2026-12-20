@@ -51,7 +51,11 @@ export default function LoginScreen({ navigation }: Props) {
       footer={
         <View style={styles.footerRow}>
           <Text style={styles.footerText}>Hesabınız yok mu?</Text>
-          <Button variant="text" title="Hesap oluşturun" onPress={() => navigation.navigate('Register')} />
+          <Button
+            variant="text"
+            title="Hesap oluşturun"
+            onPress={() => navigation.navigate('Register')}
+          />
         </View>
       }
     >
@@ -81,7 +85,11 @@ export default function LoginScreen({ navigation }: Props) {
         onSubmitEditing={submit}
       />
       <View style={styles.forgot}>
-        <Button variant="text" title="Parolamı unuttum" onPress={() => navigation.navigate('ForgotPassword')} />
+        <Button
+          variant="text"
+          title="Parolamı unuttum"
+          onPress={() => navigation.navigate('ForgotPassword')}
+        />
       </View>
       <Button title="Giriş yap" onPress={submit} loading={loading} />
     </AuthLayout>
@@ -90,6 +98,11 @@ export default function LoginScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   forgot: { alignItems: 'flex-end', marginTop: -8, marginRight: -12 },
-  footerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
   footerText: { ...type.body, color: colors.inkMuted },
 });

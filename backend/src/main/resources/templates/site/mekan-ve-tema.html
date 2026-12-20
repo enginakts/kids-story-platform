@@ -7,7 +7,7 @@
 <header th:replace="~{fragments/layout :: homeNav('dunya')}"></header>
 <main id="main">
 
-    <!-- Giriş: solda başlık, sağda çayır gravürü (aşağıdaki mekân panellerinde videolar oynar) -->
+    <!-- Giriş: solda başlık, sağda çayır çizimi (aşağıdaki mekân panellerinde videolar oynar) -->
     <section class="page-hero page-hero-ink" aria-labelledby="page-title">
         <div class="page-hero-copy">
             <h1 id="page-title" class="lines">
@@ -17,8 +17,8 @@
             <a class="btn btn-primary" data-load href="#mekanlar">Mekânları gezin</a>
         </div>
         <div class="page-hero-media media-frame" data-parallax>
-            <img th:src="@{/img/tales/cayir-900.webp}" alt="Tavşan yeşil bir çayırın üzerinden zıplayarak geçiyor" width="878" height="1164">
-            <p class="media-caption">Virginia Albert, çayırda bir tavşan (1918).</p>
+            <img th:src="@{/img/tales/cayir-900.webp}" alt="Fikri, kelebeklerin uçuştuğu çiçekli çayırda" width="900" height="1200">
+            <p class="media-caption">Fikri, Çiçekli Orman'ın çayırında.</p>
         </div>
     </section>
 
@@ -35,8 +35,8 @@
             <li class="place-panel" th:each="p, st : ${places}" th:classappend="${ {'pp-ink', 'pp-orange', 'pp-red', 'pp-paper'}[st.index % 4] }">
                 <div class="place-media">
                     <th:block th:if="${p.video() != null}"><video th:replace="~{fragments/site :: loop(${p.video()})}"></video></th:block>
-                    <img th:if="${p.video() == null and p.place().cover() != null}" th:src="@{${p.place().cover()}}" th:alt="${p.place().name()} + ' örnek resmi'" loading="lazy">
-                    <svg th:if="${p.video() == null and p.place().cover() == null}" class="apple place-apple" aria-hidden="true"><use href="#apple"/></svg>
+                    <img th:if="${p.video() == null and p.place().picture() != null}" th:src="@{${p.place().picture()}}" th:alt="${p.place().name()} + ' resmi'" loading="lazy">
+                    <svg th:if="${p.video() == null and p.place().picture() == null}" class="apple place-apple" aria-hidden="true"><use href="#apple"/></svg>
                 </div>
                 <div class="place-text" data-stagger>
                     <h3 th:text="${p.place().name()}">Çiçekli Orman</h3>

@@ -79,7 +79,9 @@ public class AdminService {
             "completed", "s.status = 'COMPLETED'",
             "running", "s.status IN ('PENDING', 'GENERATING')",
             "failed", "s.status = 'FAILED'",
-            "review", "s.moderation_status = 'PENDING'");
+            "review", "s.moderation_status = 'PENDING'",
+            "reported", "EXISTS (SELECT 1 FROM story_reports r WHERE r.story_id = s.id)",
+            "shared", "s.visibility = 'PUBLIC'");
 
     // ---------- Okuma ----------
 
@@ -112,6 +114,13 @@ public class AdminService {
 
     public static boolean knownStoryFilter(String filter) {
         return STORY_FILTERS.containsKey(filter);
+    }
+
+    /** Reels paylaşımı: NONE, REQUESTED (ebeveyn paylaşmak istedi) ya da PUBLISHED (akışta). */
+    @Transactional(readOnly = true)
+    public String shareState(long id) {
+        return jdbc.queryForList("SELECT CASE WHEN published_at IS NOT NULL THEN 'PUBLISHED' WHEN visibility = 'PUBLIC' "
+                + "THEN 'REQUESTED' ELSE 'NONE' END FROM stories WHERE id = ?", String.class, id).stream().findFirst().orElse("NONE");
     }
 
     @Transactional(readOnly = true)
@@ -181,6 +190,16 @@ public class AdminService {
         Story story = stories.findById(storyId).orElseThrow(() -> new NotFoundException("Masal bulunamadı"));
         story.setModerationStatus(decision == StoryModerationReview.Decision.APPROVED
                 ? StoryEnums.ModerationStatus.APPROVED : StoryEnums.ModerationStatus.REJECTED);
+        // Paylaşma isteği olan masal onaylanınca Reels'te yayına girer; reddedilince yayından kalkar
+        boolean shared = story.getVisibility() == StoryEnums.Visibility.PUBLIC
+                && story.getStatus() == StoryEnums.Status.COMPLETED && story.getSavedAt() != null;
+        if (decision == StoryModerationReview.Decision.APPROVED && shared) {
+            if (story.getPublishedAt() == null) {
+                story.setPublishedAt(java.time.Instant.now());
+            }
+        } else {
+            story.setPublishedAt(null);
+        }
         StoryModerationReview review = new StoryModerationReview();
         review.setStory(story);
         review.setAdmin(admins.getReferenceById(adminId));

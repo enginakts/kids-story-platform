@@ -16,7 +16,13 @@ export type StorySummary = {
   coverReady: boolean;
   saved: boolean;
   expiresAt: string | null;
+  /** Favorilere eklenmiş (yalnızca kaydedilmiş masal). */
+  favorite?: boolean;
+  /** Reels paylaşımı: NONE, PENDING (onay bekliyor), PUBLISHED (akışta), REJECTED. */
+  shareStatus?: ShareStatus;
 };
+
+export type ShareStatus = 'NONE' | 'PENDING' | 'PUBLISHED' | 'REJECTED';
 
 export type MediaProgress = {
   status: 'NONE' | 'PREPARING' | 'READY' | 'PARTIAL' | 'FAILED';
@@ -38,6 +44,14 @@ export type StoryDetail = {
   scenes: StoryScene[];
   audio: MediaProgress;
   images: MediaProgress;
+  /** Sihirbaz seçimleri: "Aynı kahramanlarla yeni masal" bunlarla dolar. */
+  recipe?: StoryRecipe;
+};
+
+/** childId: çocuk profili silinmişse null. */
+export type StoryRecipe = Omit<StoryInput, 'childId' | 'length'> & {
+  childId: number | null;
+  length: string | null;
 };
 
 export type Choice = { code: string; label: string };
@@ -62,6 +76,8 @@ export type Location = {
   name: string;
   environmentType: string;
   images: string[];
+  /** Örnek resim yoksa gösterilecek hazır çizim (yoksa null). */
+  artUrl?: string | null;
 };
 
 export type StoryInput = {
@@ -95,14 +111,50 @@ export const saveStory = (id: number, title?: string) =>
 
 export const STORY_TITLE_MAX = 160;
 
-/** Kaydedilmiş masallar, yeniden eskiye. */
-export const listStories = () => api<StorySummary[]>('/api/v1/stories');
+/** Kaydedilmiş masallar, yeniden eskiye; childId verilirse yalnızca o çocuğunkiler. */
+export const listStories = (childId?: number) =>
+  api<StorySummary[]>(
+    childId === undefined
+      ? '/api/v1/stories'
+      : `/api/v1/stories?childId=${childId}`,
+  );
+/** Kaydedilmiş masalın başlığını değiştirir. */
+export const renameStory = (id: number, title: string) =>
+  api<StorySummary>(`/api/v1/stories/${id}/title`, {
+    method: 'PUT',
+    body: { title },
+  });
+/** Reels'te paylaşma isteği (yönetici onayından sonra yayına girer) ya da paylaşımı kaldırma. */
+export const setShared = (id: number, on: boolean) =>
+  api<StorySummary>(`/api/v1/stories/${id}/share`, {
+    method: on ? 'POST' : 'DELETE',
+  });
 /** Kaydedilmemiş en yeni masal; yoksa undefined (204). */
 export const getLatestUnsaved = () =>
   api<StorySummary | undefined>('/api/v1/stories/latest');
+/** Favorilere ekler / çıkarır (yalnızca kaydedilmiş masal). */
+export const setFavorite = (id: number, on: boolean) =>
+  api<StorySummary>(`/api/v1/stories/${id}/favorite`, {
+    method: on ? 'PUT' : 'DELETE',
+  });
 /** Kaydedilmemiş masalı kalıcı olarak siler. */
 export const discardStory = (id: number) =>
   api<void>(`/api/v1/stories/${id}/discard`, { method: 'POST' });
+export type ReportReason = 'INAPPROPRIATE' | 'SCARY' | 'IMAGE' | 'OTHER';
+export const REPORT_REASONS: readonly { value: ReportReason; label: string }[] =
+  [
+    { value: 'INAPPROPRIATE', label: 'Uygunsuz içerik' },
+    { value: 'SCARY', label: 'Korkutucu' },
+    { value: 'IMAGE', label: 'Resim uygunsuz' },
+    { value: 'OTHER', label: 'Diğer' },
+  ];
+export const REPORT_NOTE_MAX = 500;
+/** Masalı uygunsuz olarak bildirir; masal ekibin incelemesine düşer. */
+export const reportStory = (id: number, reason: ReportReason, note?: string) =>
+  api<void>(`/api/v1/stories/${id}/report`, {
+    method: 'POST',
+    body: { reason, note: note?.trim() || null },
+  });
 /** Hazırlanamamış sahne seslerini / resimlerini yeniden kuyruğa koyar. */
 export const requestAudio = (id: number) =>
   api<MediaProgress>(`/api/v1/stories/${id}/audio`, { method: 'POST' });

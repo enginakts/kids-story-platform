@@ -5,7 +5,15 @@ import java.util.List;
 
 /** Görsel prompt'ları ve üretim ayrıntıları ebeveyne gösterilmez. */
 public record StoryDetailResponse(StorySummaryResponse story, String narrationStyle, List<Scene> scenes,
-                                  Progress audio, Progress images) {
+                                  Progress audio, Progress images, Recipe recipe) {
+
+    /**
+     * Masalın sihirbaz seçimleri: "Aynı kahramanlarla yeni masal" sihirbazı bu değerlerle doldurur.
+     * Kodlar StoryRequest'teki enum adlarıdır; çocuk profili silinmişse childId null olur.
+     */
+    public record Recipe(Long childId, Long primaryCharacterId, List<Long> sideCharacterIds, Long locationId,
+                         String theme, String narrationStyle, String length, boolean includeChild) {
+    }
 
     /**
      * imageUrl / audioUrl: sahnenin resmi veya sesi hazırsa mobil API'deki adresi (Authorization başlığıyla indirilir),

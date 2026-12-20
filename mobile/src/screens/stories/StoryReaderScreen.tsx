@@ -24,7 +24,9 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  CircleCheck,
+  Flag,
+  Heart,
+  MoonStar,
   Pause,
   Play,
   X,
@@ -33,17 +35,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, errorMessage } from '../../api/client';
 import {
   discardStory,
+  setFavorite,
+  setShared,
+  renameStory,
+  REPORT_NOTE_MAX,
+  REPORT_REASONS,
+  reportStory,
   requestAudio,
   requestImages,
   saveStory,
   STORY_TITLE_MAX,
   type MediaProgress,
+  type ReportReason,
   type StoryDetail,
   type StoryScene,
 } from '../../api/stories';
 import AuthImage from '../../components/AuthImage';
 import Button from '../../components/Button';
 import Checkbox from '../../components/Checkbox';
+import ChoiceChips from '../../components/ChoiceChips';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import FormError from '../../components/FormError';
@@ -52,11 +62,27 @@ import TextField from '../../components/TextField';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import ScenePlayer from '../../media/ScenePlayer';
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, radius, spacing, touch, type } from '../../theme';
+import {
+  colors,
+  night as nightColors,
+  radius,
+  spacing,
+  touch,
+  type,
+} from '../../theme';
 import { wordAt, type WordRange } from './reading';
 import { isPending, useStory } from './useStory';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StoryReader'>;
+
+/** Okuma ayarları uygulama açık kaldıkça masaldan masala korunur. */
+const readerPrefs = { night: false, sleepMinutes: 0 };
+const SLEEP_OPTIONS = [
+  { value: 0, label: 'Kapalı' },
+  { value: 10, label: '10 dk' },
+  { value: 20, label: '20 dk' },
+  { value: 30, label: '30 dk' },
+] as const;
 
 /** Sahne bitince sayfa çevrilmeden önceki kısa nefes. */
 const TURN_DELAY_MS = 700;
@@ -135,7 +161,34 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
   const [word, setWord] = useState<WordRange | null>(null);
   const [auto, setAuto] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'save' | 'discard' | null>(null);
+  const [dialog, setDialog] = useState<
+    'save' | 'discard' | 'report' | 'settings' | 'share' | 'unshare' | null
+  >(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const shareStatus = story.shareStatus ?? 'NONE';
+  const changeShare = async (on: boolean) => {
+    setShareBusy(true);
+    setShareError(null);
+    try {
+      await setShared(story.id, on);
+      setDialog(null);
+      reload();
+    } catch (e) {
+      setShareError(errorMessage(e));
+    } finally {
+      setShareBusy(false);
+    }
+  };
+  const [night, setNight] = useState(readerPrefs.night);
+  const [sleepMinutes, setSleepMinutes] = useState(readerPrefs.sleepMinutes);
+  const [sleepUntil, setSleepUntil] = useState<number | null>(null);
+  const [slept, setSlept] = useState(false);
+  const [favorite, setFavoriteState] = useState(!!story.favorite);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const fg = night ? nightColors.ink : colors.ink;
+  const fgMuted = night ? nightColors.inkMuted : colors.inkMuted;
+  useEffect(() => setFavoriteState(!!story.favorite), [story.favorite]);
 
   const pager = useRef<ScrollViewInstance>(null);
   const scrollingTo = useRef<number | null>(null); // düğmeyle çevrilirken ara konumlar sayfa sayılmasın
@@ -197,9 +250,42 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
     scrollingTo.current = null;
   };
 
+  // Uyku zamanlayıcısı: süre dolunca ses durur, sayfa çevrilmez
+  useEffect(() => {
+    if (sleepUntil === null) return;
+    const t = setTimeout(() => {
+      clearTimeout(turn.current);
+      setPlaying(false);
+      setSleepUntil(null);
+      setSlept(true);
+    }, Math.max(0, sleepUntil - Date.now()));
+    return () => clearTimeout(t);
+  }, [sleepUntil]);
+
+  const toggleFavorite = async () => {
+    if (favoriteBusy) return;
+    const next = !favorite;
+    setFavoriteState(next); // hemen göster, olmazsa geri al
+    setFavoriteBusy(true);
+    try {
+      await setFavorite(story.id, next);
+    } catch (e) {
+      setFavoriteState(!next);
+      setProblem(errorMessage(e));
+    } finally {
+      setFavoriteBusy(false);
+    }
+  };
+
   const togglePlay = () => {
     clearTimeout(turn.current);
     setProblem(null);
+    if (!playing) {
+      setSlept(false);
+      // Zamanlayıcı ilk dinlemeyle başlar
+      if (sleepMinutes > 0 && sleepUntil === null)
+        setSleepUntil(Date.now() + sleepMinutes * 60_000);
+    }
     if (playing) {
       setPlaying(false);
       return;
@@ -244,42 +330,68 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
     }
   };
 
-  const openDialog = (kind: 'save' | 'discard') => {
+  const openDialog = (
+    kind: 'save' | 'discard' | 'report' | 'settings' | 'share' | 'unshare',
+  ) => {
     setPlaying(false);
     clearTimeout(turn.current);
     setDialog(kind);
   };
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View
+      style={[
+        styles.root,
+        night && styles.rootNight,
+        { paddingTop: insets.top },
+      ]}
+    >
       <View style={styles.top}>
         <IconButton label="Masalı kapat" onPress={() => navigation.goBack()}>
-          <X size={24} color={colors.ink} />
+          <X size={24} color={fg} />
         </IconButton>
         <View style={styles.heading}>
           <Text
-            style={styles.title}
+            style={[styles.title, { color: fg }]}
             numberOfLines={1}
             accessibilityRole="header"
           >
             {story.title}
           </Text>
-          <Text style={styles.counter} accessibilityLiveRegion="polite">
+          <Text
+            style={[styles.counter, { color: fgMuted }]}
+            accessibilityLiveRegion="polite"
+          >
             {atEnd ? 'Masalın sonu' : `Sahne ${index + 1} / ${scenes.length}`}
           </Text>
         </View>
+        <IconButton
+          label="Okuma ayarları: gece modu ve uyku zamanlayıcısı"
+          onPress={() => openDialog('settings')}
+        >
+          <MoonStar size={22} color={night ? colors.accentSoft : fgMuted} />
+        </IconButton>
+        <IconButton
+          label="Bu masalı bildir"
+          onPress={() => openDialog('report')}
+        >
+          <Flag size={22} color={fgMuted} />
+        </IconButton>
         {story.saved ? (
-          <View
-            style={styles.icon}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel="Bu masal kaydedildi"
+          <IconButton
+            label={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+            selected={favorite}
+            onPress={toggleFavorite}
           >
-            <CircleCheck size={24} color={colors.success} />
-          </View>
+            <Heart
+              size={24}
+              color={favorite ? colors.accent : fg}
+              fill={favorite ? colors.accent : 'transparent'}
+            />
+          </IconButton>
         ) : (
           <IconButton label="Masalı kaydet" onPress={() => openDialog('save')}>
-            <BookHeart size={24} color={colors.ink} />
+            <BookHeart size={24} color={fg} />
           </IconButton>
         )}
       </View>
@@ -310,19 +422,64 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
               near={Math.abs(i - index) <= 1}
               preparing={images.status === 'PREPARING'}
               word={i === index ? word : null}
+              night={night}
             />
           </Page>
         ))}
         <Page width={width} height={pageHeight} current={atEnd}>
           <ScrollView contentContainerStyle={styles.end}>
             <BookHeart size={40} color={colors.accent} />
-            <Text style={styles.endText}>Gökten üç elma düştü.</Text>
+            <Text style={[styles.endText, { color: fg }]}>
+              Gökten üç elma düştü.
+            </Text>
             <View style={styles.endActions}>
               {story.saved ? (
-                <Button
-                  title="Yeni bir masal"
-                  onPress={() => navigation.replace('CreateStory')}
-                />
+                <>
+                  <Button
+                    title="Yeni bir masal"
+                    onPress={() => navigation.replace('CreateStory')}
+                  />
+                  {shareStatus === 'NONE' ? (
+                    <Button
+                      variant="secondary"
+                      inverse={night}
+                      title="Keşfet'te paylaş"
+                      accessibilityHint="Masalı onaydan sonra diğer ailelerle paylaşır"
+                      onPress={() => openDialog('share')}
+                    />
+                  ) : (
+                    <View style={styles.shareNote}>
+                      <Text
+                        style={[styles.shareText, { color: fg }]}
+                        accessibilityLiveRegion="polite"
+                      >
+                        {shareStatus === 'PUBLISHED'
+                          ? "Bu masal Keşfet'te yayında."
+                          : shareStatus === 'PENDING'
+                          ? "Paylaşım onay bekliyor; onaylanınca Keşfet'te görünür."
+                          : 'Bu masal paylaşıma uygun bulunmadı.'}
+                      </Text>
+                      {shareStatus !== 'REJECTED' ? (
+                        <Button
+                          variant="text"
+                          inverse={night}
+                          title={
+                            shareStatus === 'PUBLISHED'
+                              ? 'Paylaşımı kaldır'
+                              : 'Paylaşımı geri al'
+                          }
+                          onPress={() => openDialog('unshare')}
+                        />
+                      ) : null}
+                    </View>
+                  )}
+                  <Button
+                    variant="text"
+                    inverse={night}
+                    title="Başlığı değiştir"
+                    onPress={() => openDialog('save')}
+                  />
+                </>
               ) : (
                 <>
                   <Button
@@ -331,19 +488,34 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
                   />
                   <Button
                     variant="secondary"
+                    inverse={night}
                     title="Kaydetme"
                     onPress={() => openDialog('discard')}
                   />
                 </>
               )}
+              {detail.recipe ? (
+                <Button
+                  variant="secondary"
+                  inverse={night}
+                  title="Aynı kahramanlarla yeni masal"
+                  accessibilityHint="Bu masalın seçimleriyle sihirbazı açar; isterseniz temayı değiştirebilirsiniz"
+                  onPress={() =>
+                    navigation.navigate('CreateStory', {
+                      recipe: detail.recipe,
+                    })
+                  }
+                />
+              ) : null}
               <Button
                 variant="text"
+                inverse={night}
                 title="Başa dön"
                 onPress={() => go(0, false)}
               />
             </View>
             {images.ready > 0 || audio.ready > 0 ? (
-              <Text style={styles.credit}>
+              <Text style={[styles.credit, { color: fgMuted }]}>
                 {[
                   images.ready > 0 ? 'Resimler yapay zekâ ile çizildi.' : null,
                   audio.ready > 0
@@ -358,10 +530,29 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
         </Page>
       </ScrollView>
 
-      <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.xs }]}>
+      <View
+        style={[
+          styles.bar,
+          night && styles.barNight,
+          { paddingBottom: insets.bottom + spacing.xs },
+        ]}
+      >
         <View style={[styles.barContent, compact && styles.barCompact]}>
           <FormError message={problem} />
+          {slept ? (
+            <Text
+              style={[styles.noteText, { color: fgMuted }]}
+              accessibilityLiveRegion="polite"
+            >
+              Uyku zamanlayıcısı doldu; masal durduruldu. İyi uykular!
+            </Text>
+          ) : sleepUntil !== null ? (
+            <Text style={[styles.noteText, { color: fgMuted }]}>
+              Uyku zamanlayıcısı açık: {sleepMinutes} dk sonra ses durur.
+            </Text>
+          ) : null}
           <MediaNote
+            inverse={night}
             progress={audio}
             preparing={`Masal seslendiriliyor: ${audio.ready} / ${audio.total} sahne hazır`}
             failed={
@@ -375,6 +566,7 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
             onPress={() => request(requestAudio)}
           />
           <MediaNote
+            inverse={night}
             progress={images}
             preparing={`Resimler çiziliyor: ${images.ready} / ${images.total} sahne hazır`}
             failed={
@@ -398,7 +590,11 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
               {scenes.map((s, i) => (
                 <View
                   key={s.sceneNumber}
-                  style={[styles.dot, i === index && styles.dotCurrent]}
+                  style={[
+                    styles.dot,
+                    i === index && styles.dotCurrent,
+                    night && i === index && styles.dotCurrentNight,
+                  ]}
                 />
               ))}
             </View>
@@ -409,7 +605,7 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
               disabled={index === 0}
               onPress={() => go(index - 1, playing)}
             >
-              <ChevronLeft size={28} color={colors.ink} />
+              <ChevronLeft size={28} color={fg} />
             </IconButton>
             <Pressable
               accessibilityRole="button"
@@ -450,12 +646,12 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
               disabled={atEnd}
               onPress={() => go(index + 1, playing)}
             >
-              <ChevronRight size={28} color={colors.ink} />
+              <ChevronRight size={28} color={fg} />
             </IconButton>
           </View>
           {audio.ready > 0 ? (
             <View style={compact && styles.autoCompact}>
-              <Checkbox checked={auto} onChange={setAuto}>
+              <Checkbox checked={auto} onChange={setAuto} inverse={night}>
                 Kendiliğinden çevir
               </Checkbox>
             </View>
@@ -483,6 +679,75 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
             reload();
           }}
         />
+      ) : null}
+      {dialog === 'share' ? (
+        <ConfirmDialog
+          visible
+          variant="primary"
+          title="Keşfet'te paylaşılsın mı?"
+          text={
+            'Masal, ekibimiz onayladıktan sonra Keşfet\'te diğer ailelere görünür. Sizin adınız gösterilmez; çocuğunuzun adı masalda "Minik" olarak yazılır ve adını okuyan seslendirme paylaşılmaz. Paylaşımı istediğiniz zaman kaldırabilirsiniz.'
+          }
+          confirmLabel="Paylaş"
+          loading={shareBusy}
+          error={shareError}
+          onConfirm={() => changeShare(true)}
+          onCancel={() => {
+            setShareError(null);
+            setDialog(null);
+          }}
+        />
+      ) : null}
+      {dialog === 'unshare' ? (
+        <ConfirmDialog
+          visible
+          title="Paylaşım kaldırılsın mı?"
+          text="Masal Keşfet'ten hemen kalkar ve beğenileri silinir. Masal sizin kütüphanenizde kalır."
+          confirmLabel="Paylaşımı kaldır"
+          loading={shareBusy}
+          error={shareError}
+          onConfirm={() => changeShare(false)}
+          onCancel={() => {
+            setShareError(null);
+            setDialog(null);
+          }}
+        />
+      ) : null}
+      {dialog === 'settings' ? (
+        <ConfirmDialog
+          visible
+          title="Okuma ayarları"
+          text="Karanlık odada göz almayan koyu görünüm ve sesi kendiliğinden durduran zamanlayıcı."
+          confirmLabel="Tamam"
+          cancellable={false}
+          onConfirm={() => setDialog(null)}
+          onCancel={() => setDialog(null)}
+        >
+          <Checkbox
+            checked={night}
+            onChange={on => {
+              readerPrefs.night = on;
+              setNight(on);
+            }}
+          >
+            Gece modu
+          </Checkbox>
+          <ChoiceChips
+            label="Uyku zamanlayıcısı"
+            hint="Süre, sesi başlattığınızda işlemeye başlar."
+            options={SLEEP_OPTIONS}
+            value={sleepMinutes}
+            onChange={m => {
+              readerPrefs.sleepMinutes = m;
+              setSleepMinutes(m);
+              setSlept(false);
+              setSleepUntil(m > 0 && playing ? Date.now() + m * 60_000 : null);
+            }}
+          />
+        </ConfirmDialog>
+      ) : null}
+      {dialog === 'report' ? (
+        <ReportDialog storyId={story.id} onClose={() => setDialog(null)} />
       ) : null}
       {dialog === 'discard' ? (
         <DiscardDialog
@@ -530,19 +795,22 @@ type ScenePageProps = {
   near: boolean;
   preparing: boolean;
   word: WordRange | null;
+  night: boolean;
 };
 
 const ScenePage = memo(
-  ({ scene, wide, near, preparing, word }: ScenePageProps) => {
+  ({ scene, wide, near, preparing, word, night }: ScenePageProps) => {
     const { text } = scene;
     return (
       <View style={[styles.scene, wide && styles.sceneWide]}>
-        <View style={[styles.art, wide && styles.artWide]}>
+        <View
+          style={[styles.art, wide && styles.artWide, night && styles.artNight]}
+        >
           <AuthImage
             path={near ? scene.imageUrl : null}
             label={`Sahne ${scene.sceneNumber} resmi`}
             fallback={
-              <Text style={styles.artNote}>
+              <Text style={[styles.artNote, night && styles.mutedNight]}>
                 {scene.imageUrl
                   ? ''
                   : preparing
@@ -556,14 +824,16 @@ const ScenePage = memo(
           style={styles.textBox}
           contentContainerStyle={styles.textContent}
         >
-          <Text style={styles.text}>
+          <Text style={[styles.text, night && styles.textNight]}>
             {word ? (
               <>
                 {text.slice(0, word.start)}
-                <Text style={styles.word}>
+                <Text style={[styles.word, night && styles.wordNight]}>
                   {text.slice(word.start, word.end)}
                 </Text>
-                <Text style={styles.unread}>{text.slice(word.end)}</Text>
+                <Text style={[styles.unread, night && styles.mutedNight]}>
+                  {text.slice(word.end)}
+                </Text>
               </>
             ) : (
               text
@@ -582,6 +852,7 @@ type MediaNoteProps = {
   failed: string;
   action: string;
   onPress: () => Promise<void>;
+  inverse?: boolean;
 };
 
 /** Ses ya da resimler hazır değilken durum ve yeniden deneme; hepsi hazırsa görünmez. */
@@ -591,18 +862,23 @@ function MediaNote({
   failed,
   action,
   onPress,
+  inverse = false,
 }: MediaNoteProps) {
   const [busy, setBusy] = useState(false);
   if (progress.status === 'READY') return null;
   const retry = canRequest(progress);
   return (
     <View style={styles.note}>
-      <Text style={styles.noteText} accessibilityLiveRegion="polite">
+      <Text
+        style={[styles.noteText, inverse && styles.mutedNight]}
+        accessibilityLiveRegion="polite"
+      >
         {retry ? failed : preparing}
       </Text>
       {retry ? (
         <Button
           variant="text"
+          inverse={inverse}
           title={action}
           loading={busy}
           onPress={async () => {
@@ -637,7 +913,8 @@ function SaveDialog({ detail: { story }, onClose, onSaved }: SaveProps) {
     setError(null);
     setTitleError(undefined);
     try {
-      await saveStory(story.id, title.trim());
+      if (story.saved) await renameStory(story.id, title.trim());
+      else await saveStory(story.id, title.trim());
       onSaved();
     } catch (e) {
       const field = e instanceof ApiError ? e.fieldErrors.title : undefined;
@@ -651,8 +928,12 @@ function SaveDialog({ detail: { story }, onClose, onSaved }: SaveProps) {
     <ConfirmDialog
       visible
       variant="primary"
-      title="Masalı kaydet"
-      text="İsterseniz masalın adını değiştirin."
+      title={story.saved ? 'Başlığı değiştir' : 'Masalı kaydet'}
+      text={
+        story.saved
+          ? 'Masalın yeni adını yazın.'
+          : 'İsterseniz masalın adını değiştirin.'
+      }
       confirmLabel="Kaydet"
       loading={busy}
       error={error}
@@ -707,10 +988,92 @@ function DiscardDialog({ storyId, onClose, onDiscarded }: DiscardProps) {
   );
 }
 
+/** Play politikası: yapay zekânın ürettiği içerik uygulama içinden bildirilebilmeli. */
+export function ReportDialog({
+  storyId,
+  onClose,
+}: {
+  storyId: number;
+  onClose: () => void;
+}) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [note, setNote] = useState('');
+  const [reasonError, setReasonError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const send = async () => {
+    if (!reason) {
+      setReasonError('Lütfen bir neden seçin');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await reportStory(storyId, reason, note);
+      setSent(true);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sent) {
+    return (
+      <ConfirmDialog
+        visible
+        variant="primary"
+        title="Teşekkürler"
+        text="Bildiriminiz ekibimize ulaştı. Masal incelenecek; uygun bulunmazsa kaldırılır."
+        confirmLabel="Tamam"
+        cancellable={false}
+        onConfirm={onClose}
+        onCancel={onClose}
+      />
+    );
+  }
+
+  return (
+    <ConfirmDialog
+      visible
+      variant="primary"
+      title="Bu masalı bildir"
+      text="Masalda çocuğunuza uygun olmayan bir şey mi gördünüz? Ekibimiz inceler."
+      confirmLabel="Bildir"
+      loading={busy}
+      error={error}
+      onConfirm={send}
+      onCancel={onClose}
+    >
+      <ChoiceChips
+        label="Neden"
+        options={REPORT_REASONS}
+        value={reason}
+        onChange={r => {
+          setReason(r);
+          setReasonError(undefined);
+        }}
+        error={reasonError}
+      />
+      <TextField
+        label="Not (isteğe bağlı)"
+        value={note}
+        onChangeText={setNote}
+        maxLength={REPORT_NOTE_MAX}
+        multiline
+      />
+    </ConfirmDialog>
+  );
+}
+
 type IconButtonProps = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Aç/kapa düğmesi (ör. favori): ekran okuyucuya seçili olup olmadığı söylenir. */
+  selected?: boolean;
   children: ReactNode;
 };
 
@@ -718,13 +1081,14 @@ function IconButton({
   label,
   onPress,
   disabled = false,
+  selected,
   children,
 }: IconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -740,6 +1104,18 @@ function IconButton({
 
 const styles = StyleSheet.create({
   root: { flex: 1, minHeight: 0, backgroundColor: colors.background },
+  rootNight: { backgroundColor: nightColors.background },
+  shareNote: { alignItems: 'center', gap: spacing.xxs },
+  shareText: { ...type.body, textAlign: 'center' },
+  barNight: {
+    backgroundColor: nightColors.surface,
+    borderTopColor: nightColors.hairline,
+  },
+  artNight: { backgroundColor: nightColors.surface },
+  textNight: { color: nightColors.ink },
+  mutedNight: { color: nightColors.inkMuted },
+  wordNight: { color: nightColors.background },
+  dotCurrentNight: { backgroundColor: nightColors.ink },
   center: { justifyContent: 'center' },
   actions: { gap: spacing.sm },
   top: {

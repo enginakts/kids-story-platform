@@ -1,6 +1,10 @@
 /** Yalnızca masaüstü önizlemesi: tarayıcıda güvenli depo olmadığı için localStorage kullanılır. */
 
-export type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
+export type Tokens = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+};
 
 const KEY = 'masal-dunyasi.auth';
 
@@ -10,7 +14,8 @@ type WebStorage = {
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 };
-const storage = (globalThis as unknown as { localStorage: WebStorage }).localStorage;
+const storage = (globalThis as unknown as { localStorage: WebStorage })
+  .localStorage;
 
 export async function loadTokens(): Promise<Tokens | null> {
   const raw = storage.getItem(KEY);

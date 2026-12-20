@@ -253,7 +253,9 @@ class CharacterFlowTests {
         MockHttpSession parent = parentSession();
         mvc.perform(post("/app/children").session(parent).with(csrf()).param("name", "Ada").param("age", "5"));
         mvc.perform(get("/app/stories/new").session(parent))
-                .andExpect(status().isOk()).andExpect(content().string(containsString(name + " örnek resmi")));
+                .andExpect(status().isOk()).andExpect(content().string(containsString(name + " resmi")))
+                // Örnek resmi olmayan hazır mekân, türüne uygun hazır çizimle gösterilir
+                .andExpect(content().string(containsString("/img/places/orman-800.webp")));
     }
 
     @Test

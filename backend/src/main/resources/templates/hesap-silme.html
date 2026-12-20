@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Hesap silme')}"></head>
+<body>
+<svg th:replace="~{fragments/layout :: icons}"></svg>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicNav}"></header>
+<!-- Google Play "hesap silme" bağlantısı: giriş gerektirmez. İletişim adresi KVKK metniyle birlikte doldurulmalıdır. -->
+<main id="main" class="legal">
+    <h1>Masal Dünyası hesabınızı silme</h1>
+    <p class="lead">Hesabınızı istediğiniz zaman, uygulamanın içinden ya da web sitesinden kalıcı olarak silebilirsiniz. Silme işlemi geri alınamaz.</p>
+
+    <h2>Mobil uygulamada</h2>
+    <ol>
+        <li>Alt çubuktan <strong>Profil</strong> sekmesini açın.</li>
+        <li>Sayfanın en altındaki <strong>Hesabımı sil</strong> düğmesine dokunun.</li>
+        <li>Onay alanına <strong>SİL</strong> yazın, parolanızı girin ve <strong>Kalıcı olarak sil</strong> düğmesine dokunun.</li>
+    </ol>
+
+    <h2>Web sitesinde</h2>
+    <ol>
+        <li><a th:href="@{/login}">Giriş yapın</a> ve <strong>Profil</strong> sayfasını açın.</li>
+        <li><strong>Hesabımı sil</strong> bölümünde SİL yazıp parolanızı girerek onaylayın.</li>
+    </ol>
+    <p>Uygulamaya ya da hesabınıza erişemiyorsanız kayıtlı e-posta adresinizden [e-posta adresi] adresine yazın; kimliğinizi doğruladıktan sonra hesabınızı en geç 30 gün içinde sileriz.</p>
+
+    <h2>Neler silinir?</h2>
+    <ul>
+        <li>Ad, soyad, e-posta adresi, parola özeti, telefon ve adres bilgileriniz</li>
+        <li>Çocuk profilleri (takma ad, yaş, ilgi alanları, uyku saati)</li>
+        <li>Masallarınız, sahne resimleri ve seslendirmeler, oluşturduğunuz karakterler</li>
+        <li>Kalan masal kredileriniz ve gönderdiğiniz masal bildirimleri</li>
+    </ul>
+    <p>Silme hemen gerçekleşir; dosyalar sunucudan aynı anda kaldırılır.</p>
+
+    <h2>Neler kalır?</h2>
+    <ul>
+        <li><strong>Ödeme kayıtları:</strong> Satın alma yaptıysanız sipariş numarası, tutar ve tarih yasal saklama süresi boyunca mali kayıt olarak tutulur; bu kayıtların hesabınızla ve kimliğinizle bağı silinir.</li>
+        <li><strong>Herkese açık yayımladığınız masallar:</strong> Hesabınızdan ayrılır, içindeki çocuk adı nötr bir adla değiştirilir ve seslendirmesi silinir.</li>
+        <li>Kişisel veri içermeyen, anonim kullanım istatistikleri.</li>
+    </ul>
+    <p>Ayrıntılar için <a th:href="@{/kvkk}">KVKK aydınlatma metnine</a> bakın.</p>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

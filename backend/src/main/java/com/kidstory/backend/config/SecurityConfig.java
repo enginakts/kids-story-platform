@@ -112,7 +112,7 @@ public class SecurityConfig {
         return http
                 .authenticationProvider(provider)
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/", "/login", "/register", "/verify-email", "/kvkk",
+                        .requestMatchers("/", "/login", "/register", "/verify-email", "/kvkk", "/hesap-silme",
                                 "/forgot-password", "/reset-password", "/css/**", "/fonts/**", "/js/**", "/img/**", "/error",
                                 "/library/images/*", "/video/**",
                                 "/nasil-calisir", "/ornek-masal", "/kahramanlar", "/mekan-ve-tema", "/guvenlik").permitAll()

@@ -2,12 +2,21 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, type } from '../theme';
 
-type Props = { icon: ReactNode; title: string; text: string; action?: ReactNode };
+type Props = {
+  icon: ReactNode;
+  title: string;
+  text: string;
+  action?: ReactNode;
+};
 
 export default function EmptyState({ icon, title, text, action }: Props) {
   return (
     <View style={styles.wrap}>
-      <View style={styles.icon} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View
+        style={styles.icon}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
         {icon}
       </View>
       <Text style={styles.title}>{title}</Text>
@@ -37,6 +46,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: { ...type.heading, color: colors.ink, textAlign: 'center' },
-  text: { ...type.body, color: colors.inkMuted, textAlign: 'center', marginTop: spacing.xxs },
+  text: {
+    ...type.body,
+    color: colors.inkMuted,
+    textAlign: 'center',
+    marginTop: spacing.xxs,
+  },
   action: { marginTop: spacing.lg, alignSelf: 'stretch' },
 });

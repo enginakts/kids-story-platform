@@ -1,16 +1,24 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { colors, radius, spacing, touch, type } from '../theme';
+import { colors, night, radius, spacing, touch, type } from '../theme';
 
 type Props = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   children: ReactNode;
   error?: string;
+  /** Koyu zemin (okuyucunun gece modu). */
+  inverse?: boolean;
 };
 
-export default function Checkbox({ checked, onChange, children, error }: Props) {
+export default function Checkbox({
+  checked,
+  onChange,
+  children,
+  error,
+  inverse = false,
+}: Props) {
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -20,10 +28,21 @@ export default function Checkbox({ checked, onChange, children, error }: Props) 
         onPress={() => onChange(!checked)}
         style={styles.row}
       >
-        <View style={[styles.box, checked && styles.boxChecked, !!error && styles.boxError]}>
-          {checked && <Check size={16} color={colors.onAccent} strokeWidth={3} />}
+        <View
+          style={[
+            styles.box,
+            inverse && styles.boxInverse,
+            checked && styles.boxChecked,
+            !!error && styles.boxError,
+          ]}
+        >
+          {checked && (
+            <Check size={16} color={colors.onAccent} strokeWidth={3} />
+          )}
         </View>
-        <Text style={styles.text}>{children}</Text>
+        <Text style={[styles.text, inverse && styles.textInverse]}>
+          {children}
+        </Text>
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
@@ -32,7 +51,13 @@ export default function Checkbox({ checked, onChange, children, error }: Props) 
 
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xxs },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, minHeight: touch.min, paddingVertical: spacing.xxs },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    minHeight: touch.min,
+    paddingVertical: spacing.xxs,
+  },
   box: {
     width: 24,
     height: 24,
@@ -44,8 +69,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  boxInverse: { borderColor: night.ink, backgroundColor: night.surface },
+  textInverse: { color: night.ink },
   boxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
   boxError: { borderColor: colors.danger },
-  text: { flex: 1, ...type.caption, fontSize: 14, lineHeight: 20, color: colors.ink },
+  text: {
+    flex: 1,
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.ink,
+  },
   error: { ...type.caption, color: colors.danger, marginLeft: 24 + spacing.sm },
 });

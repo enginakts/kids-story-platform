@@ -13,9 +13,9 @@
         </div>
     </header>
     <nav class="filter-row" aria-label="Masal filtresi">
-        <a th:each="f : ${ {'all','completed','running','failed','review'} }" class="filter flash" th:href="@{/admin/stories(filter=${f})}"
+        <a th:each="f : ${ {'all','completed','running','failed','review','reported','shared'} }" class="filter flash" th:href="@{/admin/stories(filter=${f})}"
            th:classappend="${filter == f} ? 'is-on'" th:attr="aria-current=${filter == f} ? 'page' : null"
-           th:text="${ {'all':'Tümü','completed':'Hazır','running':'Sırada / hazırlanıyor','failed':'Oluşturulamayan','review':'Onay bekleyen'}.get(f) }">Tümü</a>
+           th:text="${ {'all':'Tümü','completed':'Hazır','running':'Sırada / hazırlanıyor','failed':'Oluşturulamayan','review':'Onay bekleyen','reported':'Bildirilen','shared':'Reels paylaşımı'}.get(f) }">Tümü</a>
     </nav>
     <p class="empty-line" th:if="${#lists.isEmpty(stories)}">Bu filtrede masal yok.</p>
     <div class="table-wrap" th:unless="${#lists.isEmpty(stories)}">

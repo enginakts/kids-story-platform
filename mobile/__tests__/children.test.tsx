@@ -6,10 +6,11 @@ import ReactTestRenderer, {
 import type { Child } from '../src/api/children';
 import ChildFormScreen from '../src/screens/children/ChildFormScreen';
 import ChildrenScreen from '../src/screens/children/ChildrenScreen';
+import ChildStoriesScreen from '../src/screens/children/ChildStoriesScreen';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
   useFocusEffect: (effect: () => void) =>
     require('react').useEffect(effect, [effect]),
 }));
@@ -79,11 +80,52 @@ function form(child?: Child) {
   return { goBack, element: <ChildFormScreen {...props} /> };
 }
 
-test('liste: profiller gelir, karta basınca düzenleme açılır', async () => {
+test('liste: profiller gelir, karta basınca çocuğun masalları açılır', async () => {
   fetchMock.mockResolvedValue(reply(200, [ada]));
   const tree = await render(<ChildrenScreen />);
   await press(tree, 'Ada, 5 yaş · Uyku saati 20:15');
-  expect(mockNavigate).toHaveBeenCalledWith('ChildForm', { child: ada });
+  expect(mockNavigate).toHaveBeenCalledWith('ChildStories', { child: ada });
+});
+
+test('çocuk sayfası: yalnızca o çocuğun masalları listelenir; düzenleme ve masal oluşturma açılır', async () => {
+  const story = {
+    id: 3,
+    childId: 7,
+    title: 'Ada ve Ay Işığı',
+    status: 'COMPLETED',
+    statusLabel: 'Hazır',
+    childName: 'Ada',
+    theme: 'SHARING',
+    narrationStyle: 'WARM',
+    length: 'MEDIUM',
+    totalScenes: 3,
+    createdAt: '2026-12-01T10:00:00Z',
+    completedAt: '2026-12-01T10:01:00Z',
+    audioReady: false,
+    coverReady: false,
+    saved: true,
+    expiresAt: null,
+    favorite: false,
+    shareStatus: 'PENDING',
+  };
+  fetchMock.mockImplementation(async (url: string) =>
+    url.includes('/api/v1/children') ? reply(200, [ada]) : reply(200, [story]),
+  );
+  const navigate = jest.fn();
+  const props = {
+    navigation: { navigate, goBack: jest.fn() },
+    route: { params: { child: ada } },
+  } as unknown as React.ComponentProps<typeof ChildStoriesScreen>;
+  const tree = await render(<ChildStoriesScreen {...props} />);
+  expect(
+    fetchMock.mock.calls.some(([u]) => u.endsWith('/api/v1/stories?childId=7')),
+  ).toBe(true);
+  expect(shown(tree)).toContain('Ada ve Ay Işığı');
+  expect(shown(tree)).toContain('Onay bekliyor');
+  await press(tree, 'Ada için masal oluştur');
+  expect(navigate).toHaveBeenCalledWith('CreateStory', { childId: 7 });
+  await press(tree, 'Profili düzenle');
+  expect(navigate).toHaveBeenCalledWith('ChildForm', { child: ada });
 });
 
 test('liste: yüklenemezse hata, tekrar denenince boş durum görünür', async () => {

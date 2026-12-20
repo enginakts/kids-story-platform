@@ -2,7 +2,11 @@ import * as Keychain from 'react-native-keychain';
 
 /** Telefonda belirteçler cihazın güvenli deposunda (Android Keystore / iOS Keychain) tutulur. */
 
-export type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
+export type Tokens = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+};
 
 const SERVICE = 'masal-dunyasi.auth';
 
@@ -17,7 +21,9 @@ export async function loadTokens(): Promise<Tokens | null> {
 }
 
 export async function saveTokens(tokens: Tokens): Promise<void> {
-  await Keychain.setGenericPassword('session', JSON.stringify(tokens), { service: SERVICE });
+  await Keychain.setGenericPassword('session', JSON.stringify(tokens), {
+    service: SERVICE,
+  });
 }
 
 export async function clearTokens(): Promise<void> {

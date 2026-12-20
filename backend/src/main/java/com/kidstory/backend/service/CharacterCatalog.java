@@ -29,7 +29,7 @@ public final class CharacterCatalog {
         FILES.put("penguen", "penguen.webp");
         FILES.put("baykuş", "baykus.webp");
         FILES.put("dinozor", "dinozor.webp");
-        FILES.put("robot", "robot.svg");
+        FILES.put("robot", "robot.webp");
     }
 
     private CharacterCatalog() {

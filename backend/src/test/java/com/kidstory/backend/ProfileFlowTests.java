@@ -117,6 +117,10 @@ class ProfileFlowTests {
     @Test
     void kvkkPageIsPublicAndLinkedFromProfile() throws Exception {
         mvc.perform(get("/kvkk")).andExpect(status().isOk()).andExpect(content().string(containsString("KVKK aydınlatma metni")));
+        // Google Play hesap silme bağlantısı girişsiz açılır ve KVKK metninden bağlantı verilir
+        mvc.perform(get("/hesap-silme")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Masal Dünyası hesabınızı silme")));
+        mvc.perform(get("/kvkk")).andExpect(content().string(containsString("href=\"/hesap-silme\"")));
         mvc.perform(get("/app/profile").session(session)).andExpect(content().string(containsString("href=\"/kvkk\"")));
     }
 

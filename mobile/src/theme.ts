@@ -12,6 +12,7 @@ export const colors = {
   accentPressed: '#e24004',
   accentSoft: '#ff8c00',
   onAccent: '#0e0d0d',
+  onInk: '#ffffff', // koyu dolgu üzerindeki yazı
   hairline: '#dcd8c6',
   border: '#8a8571', // alan ve seçim çerçevesi (beyaz ve zemin üzerinde ≥ 3:1)
   danger: '#b42318',
@@ -20,6 +21,18 @@ export const colors = {
   successSoft: '#e7f4ec',
   shadow: '#0e0d0d',
   backdrop: 'rgba(14, 13, 13, 0.55)', // pencere arkası
+} as const;
+
+/**
+ * Okuyucunun gece modu: karanlık odada göz almayan, sıcak tonlu koyu zemin.
+ * Metin zemine göre ≥ 12:1, ikincil metin ≥ 7:1.
+ */
+export const night = {
+  background: '#14131a',
+  surface: '#1f1d26',
+  ink: '#ece6d6',
+  inkMuted: '#aaa396',
+  hairline: '#34313d',
 } as const;
 
 export const spacing = {

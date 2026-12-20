@@ -28,7 +28,11 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     setError(undefined);
     setLoading(true);
     try {
-      await api('/api/v1/auth/password/forgot', { method: 'POST', body: { email: email.trim() }, auth: false });
+      await api('/api/v1/auth/password/forgot', {
+        method: 'POST',
+        body: { email: email.trim() },
+        auth: false,
+      });
       setSent(true);
     } catch (e) {
       if (e instanceof ApiError) {
@@ -44,15 +48,27 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
 
   return (
     <AuthLayout
+      onBack={() =>
+        navigation.canGoBack()
+          ? navigation.goBack()
+          : navigation.navigate('Login')
+      }
       title="Parolamı unuttum"
       subtitle="E-posta adresinizi yazın; parola sıfırlama bağlantısı gönderelim."
-      footer={<Button variant="text" title="Girişe dön" onPress={() => navigation.navigate('Login')} />}
+      footer={
+        <Button
+          variant="text"
+          title="Girişe dön"
+          onPress={() => navigation.navigate('Login')}
+        />
+      }
     >
       {sent ? (
         <View style={styles.sent} accessibilityLiveRegion="polite">
           <MailCheck size={22} color={colors.success} />
           <Text style={styles.sentText}>
-            Bu adres kayıtlıysa birkaç dakika içinde sıfırlama bağlantısı içeren bir e-posta alacaksınız.
+            Bu adres kayıtlıysa birkaç dakika içinde sıfırlama bağlantısı içeren
+            bir e-posta alacaksınız.
           </Text>
         </View>
       ) : (

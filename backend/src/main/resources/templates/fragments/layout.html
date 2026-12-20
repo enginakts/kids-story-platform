@@ -169,17 +169,17 @@
 </div>
 
 <!-- Giriş sayfalarındaki açık kitabın sol sayfası: eski kitaplardaki gibi çerçeveli bir levha, altında künyesi.
-     Levhalar yavaşça değişir. Görseller: Virginia Albert, Peter Rabbit (1918), kamu malı. İlk levha sayfaya göre seçilir. -->
+     Levhalar yavaşça değişir. Görseller Masal Dünyası için çizildi (illustrations/). İlk levha sayfaya göre seçilir. -->
 <div th:fragment="bookPlate(file, alt)" class="book-page book-plate" aria-hidden="false">
     <p class="running-head">Masal Dünyası</p>
     <figure class="plate">
         <div class="plate-frame" data-crossfade>
-            <img class="is-shown" th:src="@{'/img/tales/' + ${file} + '-900.webp'}" th:alt="${alt}" th:attr="data-file=${file}" width="874" height="1158" fetchpriority="high">
+            <img class="is-shown" th:src="@{'/img/tales/' + ${file} + '-900.webp'}" th:alt="${alt}" th:attr="data-file=${file}" width="900" height="1200" fetchpriority="high">
             <th:block th:each="other : ${ {'aile', 'paylasma', 'sepet', 'kapi', 'cayir'} }" th:unless="${other == file}">
-                <img th:src="@{'/img/tales/' + ${other} + '-900.webp'}" alt="" th:attr="data-file=${other}" width="874" height="1158" loading="lazy">
+                <img th:src="@{'/img/tales/' + ${other} + '-900.webp'}" alt="" th:attr="data-file=${other}" width="900" height="1200" loading="lazy">
             </th:block>
         </div>
-        <figcaption>Levha I · Virginia Albert, tavşan masalı resimleri, 1918</figcaption>
+        <figcaption>Levha I · Pamuk, Leo ve Fikri'nin masallarından</figcaption>
     </figure>
     <p class="folio" aria-hidden="true" th:text="${plateFolio} ?: '12'">12</p>
 </div>

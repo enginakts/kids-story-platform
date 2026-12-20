@@ -37,7 +37,7 @@ const ChildCard = memo(
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${child.name}, ${details}`}
-        accessibilityHint="Profili düzenler"
+        accessibilityHint="Çocuğun masallarını ve profilini açar"
         onPress={() => onPress(child)}
         style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       >
@@ -90,14 +90,15 @@ export default function ChildrenScreen() {
   }, [load]);
 
   const add = () => navigation.navigate('ChildForm');
-  const edit = useCallback(
-    (child: Child) => navigation.navigate('ChildForm', { child }),
+  const open = useCallback(
+    (child: Child) => navigation.navigate('ChildStories', { child }),
     [navigation],
   );
 
   return (
-    <Screen withTabBar onRefresh={refresh} refreshing={refreshing}>
+    <Screen onRefresh={refresh} refreshing={refreshing}>
       <ScreenHeader
+        onBack={navigation.goBack}
         title="Çocuklarım"
         subtitle="Masallar her çocuğun yaşına ve ilgi alanlarına göre hazırlanır."
       />
@@ -142,7 +143,7 @@ export default function ChildrenScreen() {
           ) : (
             <>
               {children.map(child => (
-                <ChildCard key={child.id} child={child} onPress={edit} />
+                <ChildCard key={child.id} child={child} onPress={open} />
               ))}
               <Button
                 variant="secondary"

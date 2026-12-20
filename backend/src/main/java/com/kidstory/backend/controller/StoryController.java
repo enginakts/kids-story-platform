@@ -2,11 +2,13 @@ package com.kidstory.backend.controller;
 
 import com.kidstory.backend.dto.StoryDetailResponse;
 import com.kidstory.backend.dto.StoryOptionsResponse;
+import com.kidstory.backend.dto.StoryReportRequest;
 import com.kidstory.backend.dto.StoryRequest;
 import com.kidstory.backend.dto.StorySummaryResponse;
 import com.kidstory.backend.dto.StoryTitleRequest;
 import com.kidstory.backend.service.StoryAudioService;
 import com.kidstory.backend.service.StoryImageService;
+import com.kidstory.backend.service.StoryReportService;
 import com.kidstory.backend.service.StoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ public class StoryController {
     private final StoryService service;
     private final StoryAudioService audio;
     private final StoryImageService images;
+    private final StoryReportService reports;
 
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -38,9 +41,10 @@ public class StoryController {
         return service.request(parentId(jwt), request);
     }
 
+    /** Kaydedilmiş masallar; childId verilirse yalnızca o çocuğunkiler (web'deki çocuk sayfasının karşılığı). */
     @GetMapping
-    List<StorySummaryResponse> list(@AuthenticationPrincipal Jwt jwt) {
-        return service.list(parentId(jwt));
+    List<StorySummaryResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Long childId) {
+        return childId == null ? service.list(parentId(jwt)) : service.listForChild(parentId(jwt), childId);
     }
 
     /** "Son üretilen": kaydedilmemiş, süresi dolmamış en yeni masal (liste yalnızca kaydedilenleri döner). Yoksa 204. */
@@ -78,6 +82,35 @@ public class StoryController {
     StorySummaryResponse rename(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id, @RequestBody StoryTitleRequest request) {
         service.rename(parentId(jwt), id, request.title());
         return service.get(parentId(jwt), id).story();
+    }
+
+    /** Favorilere ekle (yalnızca kaydedilmiş masal). */
+    @PutMapping("/{id}/favorite")
+    StorySummaryResponse favorite(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return service.favorite(parentId(jwt), id, true);
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}/favorite")
+    StorySummaryResponse unfavorite(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return service.favorite(parentId(jwt), id, false);
+    }
+
+    /** Reels'te paylaşma isteği (yönetici onayından sonra yayına girer). */
+    @PostMapping("/{id}/share")
+    StorySummaryResponse share(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return service.share(parentId(jwt), id);
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}/share")
+    StorySummaryResponse unshare(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return service.unshare(parentId(jwt), id);
+    }
+
+    /** Ebeveyn masalı uygunsuz bulduğunu bildirir; masal yönetici incelemesine düşer. */
+    @PostMapping("/{id}/report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void report(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id, @RequestBody StoryReportRequest request) {
+        reports.report(parentId(jwt), id, request.reason(), request.note());
     }
 
     /** Sahne sesi (MP3). Range istekleri desteklenir; yalnızca masalın sahibi indirebilir. */

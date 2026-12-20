@@ -572,7 +572,7 @@ legend { font-family: var(--font-display); font-variation-settings: "SOFT" 100, 
 .place { display: flex; flex-direction: column; background: var(--paper); color: var(--ink); border-radius: 6px; overflow: clip; }
 .place-art { position: relative; height: 180px; overflow: clip; background: var(--place-bg); }
 .p-orange { --place-bg: var(--orange); } .p-red { --place-bg: var(--red); } .p-paper { --place-bg: var(--paper-2); }
-.place-art svg { display: block; width: 100%; height: 100%; transition: transform 500ms var(--ease-out); transform-origin: 50% 70%; }
+.place-art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--ease-out); transform-origin: 50% 70%; }
 /* "Hazır" etiketi: resmin sol üstünde küçük yuvarlak etiket */
 .place-tag { position: absolute; z-index: 1; top: 10px; left: 10px; padding: 3px 10px; border-radius: var(--pill);
     background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 800; line-height: 1.3; }
@@ -584,7 +584,7 @@ legend { font-family: var(--font-display); font-variation-settings: "SOFT" 100, 
 @media (max-width: 759px) {
     .place { display: grid; grid-template-columns: 112px minmax(0, 1fr); }
     .place-art { height: auto; min-height: 112px; }
-    .place-art svg { position: absolute; inset: 0; }
+    .place-art img { position: absolute; inset: 0; }
     .place-tag { top: 8px; left: 8px; padding: 2px 8px; font-size: 12px; }
     .place-body { padding: 12px 14px 14px; }
     .place-line { flex-direction: column; gap: 0; }
@@ -592,15 +592,9 @@ legend { font-family: var(--font-display); font-variation-settings: "SOFT" 100, 
     .place-body p { margin-top: 4px; font-size: 15px; line-height: 1.45; }
 }
 @media (hover: hover) and (pointer: fine) {
-    .place:hover .place-art svg { transform: scale(1.06); }
+    .place:hover .place-art img { transform: scale(1.06); }
     .place:hover .place-line strong { animation: twinkle 300ms ease-out 1; }
 }
-@media (prefers-reduced-motion: no-preference) {
-    .place-art .sun { animation: sun-bob 6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-    .place-art .boat { animation: boat-rock 4s ease-in-out infinite alternate; transform-box: view-box; transform-origin: 318px 372px; }
-}
-@keyframes sun-bob { from { transform: translateY(0); } to { transform: translateY(10px); } }
-@keyframes boat-rock { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
 
 /* Tema seçici: solda baklava işaretli liste, sağda büyük gösterim paneli */
 .themes { display: grid; gap: var(--space-6); }
@@ -746,7 +740,7 @@ legend { font-family: var(--font-display); font-variation-settings: "SOFT" 100, 
    Kahraman kartlarındaki resimler: iki renkli baskı. Resmin kâğıdı kartın rengini alır (multiply);
    ========================================================================== */
 .card-art { padding: 14px; }
-.card-art img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; transition: transform 300ms ease-in-out; }
+.card-art img { width: 100%; height: 100%; object-fit: contain; transition: transform 300ms ease-in-out; }
 @media (hover: hover) and (pointer: fine) { .card-hero:hover .card-art img { transform: scale(1.06); } }
 
 /* ==========================================================================
@@ -906,7 +900,7 @@ main > .page-head:first-child, main > .flash-area:first-child + .page-head { mar
 .step .choice:has(input:checked)::before { background: var(--ink); transform: rotate(45deg) scale(1.3); }
 .hero-thumb { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 8px; overflow: clip; background: var(--card-bg, var(--orange));
     color: var(--ink); font-family: var(--font-display); font-weight: 900; font-size: 22px; }
-.hero-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; mix-blend-mode: multiply; }
+.hero-thumb img { width: 100%; height: 100%; object-fit: contain; }
 
 /* ==========================================================================
    Giriş sayfaları: açık masal kitabı (solda levha, sağda form sayfası)
@@ -965,6 +959,9 @@ body:has(.auth-page) .header-inner { max-width: none; }
 .scene-list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .scene-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .scene-list p { margin: 0; font-family: var(--font-text); font-size: 20px; line-height: 1.5; }
+.report-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
+.report-list li { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: 1px solid currentColor; }
+.report-list p { margin: 0; }
 .scene-no { display: grid; place-items: center; width: 40px; height: 40px; padding-top: 4px; background: var(--orange); font-weight: 800;
     -webkit-mask: url("../img/apple-mask.svg") center / contain no-repeat; mask: url("../img/apple-mask.svg") center / contain no-repeat; }
 .btn-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -1221,7 +1218,7 @@ body:has(.auth-page) { height: 100dvh; overflow: hidden; }
 .sample-name { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 .sample-images input[type="file"] { width: 100%; padding: var(--space-3); border: 2px dashed currentColor; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
 
-/* Kart resmi yüklenmiş bir örnek resimse gravür gibi karışım uygulanmaz, kartı doldurur */
+/* Kart resmi yüklenmiş bir örnek resimse kartı doldurur */
 .card-art.has-photo { padding: 0; }
 .card-art.has-photo img { object-fit: cover; mix-blend-mode: normal; filter: none; }
 
@@ -1496,7 +1493,7 @@ video[poster*="tavsan"] { object-position: 24% 50%; } /* tavşan kadrajın solun
 .flip-face { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: clip; border-radius: var(--radius); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .flip-front { background: var(--card-bg, var(--paper-2)); }
 .flip-front img { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
-.flip-front .flip-engraving { object-fit: contain; padding: 18px; mix-blend-mode: multiply; }
+.flip-front .flip-engraving { object-fit: contain; padding: 18px; }
 .flip-name { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-4); background: var(--koyu); color: var(--zemin); }
 .flip-name strong { font-family: var(--font-display); font-size: 26px; font-weight: 800; }
 .flip-back { transform: rotateY(180deg); justify-content: center; gap: var(--space-4); padding: var(--space-5); background: var(--vurgu); color: var(--koyu); }
@@ -1565,7 +1562,7 @@ video[poster*="tavsan"] { object-position: 24% 50%; } /* tavşan kadrajın solun
 .guard-media { min-height: 48svh; order: 2; }
 .pv-pic { overflow: clip; border-radius: 14px; aspect-ratio: 16 / 9; background: var(--zemin); }
 .pv-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-.pv-pic.is-engraving img { object-fit: contain; padding: 10px; mix-blend-mode: multiply; }
+.pv-pic.is-engraving img { object-fit: contain; padding: 10px; }
 .guard-copy { display: grid; align-content: center; justify-items: start; gap: var(--space-5); }
 .guard-list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .guard-list li { display: grid; gap: 4px; padding: var(--space-4) var(--space-5); border-radius: var(--radius-sm); background: var(--surface); }

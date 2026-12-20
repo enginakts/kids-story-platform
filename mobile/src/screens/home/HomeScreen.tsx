@@ -205,6 +205,13 @@ export default function HomeScreen() {
                 <Text style={styles.childName}>Ekle</Text>
               </Pressable>
             </View>
+            {data.children.length ? (
+              <Button
+                variant="text"
+                title="Çocuk profillerini yönet"
+                onPress={() => navigation.navigate('Children')}
+              />
+            ) : null}
           </View>
         ) : null}
 

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BookOpen, Volume2 } from 'lucide-react-native';
+import { BookOpen, Clapperboard, Heart, Volume2 } from 'lucide-react-native';
 import { coverPath, type StorySummary } from '../../api/stories';
 import AuthImage from '../../components/AuthImage';
 import Button from '../../components/Button';
@@ -43,6 +43,18 @@ export function LatestStory({ story, onOpen }: Props) {
   );
 }
 
+/** Reels paylaşım durumu etiketi; paylaşılmamışsa null. */
+function shareLabel(story: StorySummary) {
+  switch (story.shareStatus) {
+    case 'PUBLISHED':
+      return "Keşfet'te";
+    case 'PENDING':
+      return 'Onay bekliyor';
+    default:
+      return null;
+  }
+}
+
 /** Kayıtlı masal satırı. */
 export function StoryRow({ story, onOpen }: Props) {
   return (
@@ -53,6 +65,8 @@ export function StoryRow({ story, onOpen }: Props) {
         describe(story),
         story.statusLabel,
         story.audioReady ? 'Sesli' : null,
+        story.favorite ? 'Favori' : null,
+        shareLabel(story),
       ]
         .filter(Boolean)
         .join(', ')}
@@ -82,6 +96,18 @@ export function StoryRow({ story, onOpen }: Props) {
             <View style={styles.audioChip}>
               <Volume2 size={14} color={colors.ink} />
               <Text style={styles.audioText}>Sesli</Text>
+            </View>
+          ) : null}
+          {shareLabel(story) ? (
+            <View style={styles.audioChip}>
+              <Clapperboard size={14} color={colors.ink} />
+              <Text style={styles.audioText}>{shareLabel(story)}</Text>
+            </View>
+          ) : null}
+          {story.favorite ? (
+            <View style={styles.audioChip}>
+              <Heart size={14} color={colors.accent} fill={colors.accent} />
+              <Text style={styles.audioText}>Favori</Text>
             </View>
           ) : null}
         </View>

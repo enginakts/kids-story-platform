@@ -136,6 +136,7 @@ const labelOf = (choices: Choice[], code: string) =>
 
 export default function CreateStoryScreen({ navigation, route }: Props) {
   const presetChild = route.params?.childId;
+  const recipe = route.params?.recipe;
   const [data, setData] = useState<Data | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -169,13 +170,53 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
       const chosen =
         children.find(c => c.id === presetChild) ??
         (children.length === 1 ? children[0] : undefined);
-      if (chosen) setDraft(d => ({ ...d, childId: chosen.id }));
+      if (recipe) {
+        // "Aynı kahramanlarla yeni masal": artık yayında olmayan seçimler boş kalır, sihirbaz o adımdan açılır
+        const has = <T extends { id: number }>(list: T[], id: number | null) =>
+          id !== null && list.some(x => x.id === id);
+        const valid = (choices: Choice[], code: string | null) =>
+          code !== null && choices.some(c => c.code === code);
+        const next: Draft = {
+          childId: has(children, recipe.childId)
+            ? recipe.childId
+            : chosen?.id ?? null,
+          includeChild: recipe.includeChild,
+          primaryCharacterId: has(characters, recipe.primaryCharacterId)
+            ? recipe.primaryCharacterId
+            : null,
+          sideCharacterIds: recipe.sideCharacterIds.filter(id =>
+            has(characters, id),
+          ),
+          locationId: has(locations, recipe.locationId)
+            ? recipe.locationId
+            : null,
+          theme: valid(options.themes, recipe.theme)
+            ? recipe.theme
+            : INITIAL.theme,
+          narrationStyle: valid(options.narrationStyles, recipe.narrationStyle)
+            ? recipe.narrationStyle
+            : INITIAL.narrationStyle,
+          length: valid(options.lengths, recipe.length)
+            ? (recipe.length as string)
+            : INITIAL.length,
+        };
+        setDraft(next);
+        const gap =
+          next.childId === null
+            ? 0
+            : next.primaryCharacterId === null
+            ? 1
+            : next.locationId === null
+            ? 3
+            : SUMMARY;
+        setStep(gap);
+      } else if (chosen) setDraft(d => ({ ...d, childId: chosen.id }));
     } catch (e) {
       setLoadError(errorMessage(e));
     } finally {
       setLoading(false);
     }
-  }, [presetChild]);
+  }, [presetChild, recipe]);
 
   useEffect(() => {
     load();
@@ -437,7 +478,7 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
           key={l.id}
           title={l.name}
           subtitle={l.environmentType}
-          picture={{ path: l.images[0] ?? null, cover: true }}
+          picture={{ path: l.images[0] ?? l.artUrl ?? null, cover: true }}
           selected={draft.locationId === l.id}
           onPress={() => patch({ locationId: l.id })}
         />

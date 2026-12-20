@@ -23,6 +23,8 @@ type Props = {
   variant?: 'danger' | 'primary';
   /** Metnin altındaki ek içerik (ör. ad alanı). */
   children?: ReactNode;
+  /** false: yalnızca onay düğmesi gösterilir (ör. "Tamam" bilgisi). */
+  cancellable?: boolean;
 };
 
 /** Geri alınması zor işlemler için onay. (Alert.alert web önizlemesinde çalışmadığı için kendi penceremiz.) */
@@ -37,6 +39,7 @@ export default function ConfirmDialog({
   onCancel,
   variant = 'danger',
   children,
+  cancellable = true,
 }: Props) {
   const cancel = () => {
     if (!loading) onCancel();
@@ -68,12 +71,14 @@ export default function ConfirmDialog({
               loading={loading}
               onPress={onConfirm}
             />
-            <Button
-              variant="secondary"
-              title="Vazgeç"
-              disabled={loading}
-              onPress={cancel}
-            />
+            {cancellable ? (
+              <Button
+                variant="secondary"
+                title="Vazgeç"
+                disabled={loading}
+                onPress={cancel}
+              />
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

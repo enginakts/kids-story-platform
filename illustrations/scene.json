@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "phase": "plan",
+  "art_direction": {
+    "description": "Masal Dünyası çizim dili: gerçekçi vektör sanatı, 3-7 yaşa uygun sıcak ve sakin. Doğal hayvan oranları, katmanlı ışık-gölge, tüy dokusu, gerçekçi gözler; manzaralarda hava perspektifi.",
+    "mood": "sevecen, huzurlu, uyku öncesi",
+    "rendering": "vektör + bulanık hacim lekeleri (kırpılmış), tüy kenarı için yer değiştirme filtresi, ışık sol üstten, dış çizgi yok",
+    "palette": "#f2f0e4, #0e0d0d, #f24405, #ff8c00, doğal hayvan renkleri"
+  },
+  "canvas": {
+    "viewBox": [
+      0,
+      0,
+      400,
+      500
+    ],
+    "note": "kahraman 400x500; mekân 800x600; sahne 600x800"
+  },
+  "elements": [
+    {
+      "id": "hero.shadow",
+      "role": "zemin gölgesi"
+    },
+    {
+      "id": "hero.body",
+      "role": "gövde, kollar, ayaklar"
+    },
+    {
+      "id": "hero.head",
+      "role": "baş, kulaklar"
+    },
+    {
+      "id": "hero.face",
+      "role": "gözler, yanaklar, ağız"
+    },
+    {
+      "id": "hero.outfit",
+      "role": "kıyafet ve aksesuar (atkı, papyon, taç, çanta, pijama, yağmurluk, gözlük)"
+    }
+  ],
+  "constraints": [
+    "Hazır karakterler tariflerine uyar: Pamuk beyaz tavşan + pastel mavi atkı; Leo altın yeleli aslan + kırmızı papyon; Fikri pastel mavi fil + sarı papatya tacı",
+    "Mekânlarda karakter yok; sahnelerde kahramanlar aynı çizim parçalarıyla tekrar kullanılır",
+    "Metin yok; korkutucu öğe yok"
+  ],
+  "intent": "Masal Dünyası kahraman, mekân ve ana sayfa sahne çizimleri için ortak çizim dili"
+}

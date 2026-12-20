@@ -57,7 +57,7 @@
                 </ul>
                 <p th:if="${!#strings.isEmpty(c.personalityTraits)}" th:text="${c.personalityTraits}">Meraklı</p>
                 <p class="muted">
-                    <span th:text="${#lists.isEmpty(c.images)} ? 'Örnek resim yok (ebeveyn gravür görür)' : ${#lists.size(c.images)} + ' örnek resim'">2 örnek resim</span>
+                    <span th:text="${#lists.isEmpty(c.images)} ? 'Örnek resim yok (ebeveyn hazır çizimi görür)' : ${#lists.size(c.images)} + ' örnek resim'">2 örnek resim</span>
                     · <span th:text="${row.stories} + ' masalda kullanıldı'">3 masalda kullanıldı</span>
                     · <span th:text="${row.portrait} ? 'Referans portresi hazır' : 'Portre ilk resimde çizilecek'">Portre</span></p>
                 <div class="card-actions">

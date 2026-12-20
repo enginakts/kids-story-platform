@@ -6,7 +6,11 @@ import { colors, radius, spacing, type } from '../theme';
 export default function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
-    <View style={styles.wrap} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+    <View
+      style={styles.wrap}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="assertive"
+    >
       <CircleAlert size={18} color={colors.danger} />
       <Text style={styles.text}>{message}</Text>
     </View>
@@ -22,5 +26,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.dangerSoft,
   },
-  text: { flex: 1, ...type.caption, fontSize: 14, lineHeight: 20, color: colors.danger },
+  text: {
+    flex: 1,
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.danger,
+  },
 });

@@ -2,13 +2,15 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BookOpen, CloudOff } from 'lucide-react-native';
+import { BookOpen, CloudOff, Heart } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '../../api/client';
 import {
@@ -22,7 +24,7 @@ import EmptyState from '../../components/EmptyState';
 import FormError from '../../components/FormError';
 import ScreenHeader from '../../components/ScreenHeader';
 import type { RootStackParamList } from '../../navigation/types';
-import { colors, spacing } from '../../theme';
+import { colors, radius, spacing, touch, type } from '../../theme';
 import { LatestStory, StoryRow } from './StoryCards';
 
 export default function StoriesScreen() {
@@ -34,6 +36,10 @@ export default function StoriesScreen() {
   const [latest, setLatest] = useState<StorySummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const favoriteCount = stories?.filter(s => s.favorite).length ?? 0;
+  const showFavorites = onlyFavorites && favoriteCount > 0;
+  const visible = showFavorites ? stories?.filter(s => s.favorite) : stories;
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +82,43 @@ export default function StoriesScreen() {
         }
       />
       {latest ? <LatestStory story={latest} onOpen={open} /> : null}
+      {favoriteCount > 0 ? (
+        <View
+          style={styles.filters}
+          accessibilityRole="tablist"
+          accessibilityLabel="Masal listesi"
+        >
+          {[
+            { on: false, label: `Tümü (${stories?.length ?? 0})` },
+            { on: true, label: `Favoriler (${favoriteCount})` },
+          ].map(f => {
+            const selected = showFavorites === f.on;
+            return (
+              <Pressable
+                key={f.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                aria-selected={selected}
+                onPress={() => setOnlyFavorites(f.on)}
+                style={[styles.filter, selected && styles.filterOn]}
+              >
+                {f.on ? (
+                  <Heart
+                    size={16}
+                    color={selected ? colors.onInk : colors.accent}
+                    fill={selected ? colors.onInk : colors.accent}
+                  />
+                ) : null}
+                <Text
+                  style={[styles.filterText, selected && styles.filterTextOn]}
+                >
+                  {f.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       {stories ? <FormError message={error} /> : null}
     </View>
   );
@@ -119,7 +162,7 @@ export default function StoriesScreen() {
           paddingBottom: navHeight + spacing.lg,
         },
       ]}
-      data={stories ?? []}
+      data={visible ?? []}
       keyExtractor={s => String(s.id)}
       renderItem={({ item }) => <StoryRow story={item} onOpen={open} />}
       ListHeaderComponent={header}
@@ -149,5 +192,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   header: { gap: spacing.sm },
+  filters: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.xxs },
+  filter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
+    minHeight: touch.min,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  filterOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  filterText: { ...type.label, color: colors.ink },
+  filterTextOn: { color: colors.onInk },
   loading: { marginTop: spacing.xxl },
 });

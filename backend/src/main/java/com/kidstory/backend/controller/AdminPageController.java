@@ -39,6 +39,7 @@ public class AdminPageController {
     private final AiUsageService usage;
     private final CloudflareUsageService cloudflareUsage;
     private final com.kidstory.backend.service.ApiKeyAdminService apiKeys;
+    private final com.kidstory.backend.service.StoryReportService storyReports;
 
     @ModelAttribute
     void common(@AuthenticationPrincipal AppUser user, Model model) {
@@ -73,6 +74,8 @@ public class AdminPageController {
     String story(@PathVariable long id, Model model) {
         model.addAttribute("story", admin.story(id));
         model.addAttribute("scenes", admin.scenes(id));
+        model.addAttribute("reports", storyReports.reports(id));
+        model.addAttribute("share", admin.shareState(id));
         return "admin/story";
     }
 

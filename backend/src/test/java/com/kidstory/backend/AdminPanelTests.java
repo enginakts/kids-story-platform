@@ -146,10 +146,16 @@ class AdminPanelTests {
                 INSERT INTO stories (child_id, parent_id, title, theme, status, moderation_status)
                 VALUES (?, ?, 'Onay Bekleyen Masal', 'SHARING', 'COMPLETED', 'PENDING')""", childId, parentId);
         long storyId = jdbc.queryForObject("SELECT id FROM stories WHERE parent_id = ?", Long.class, parentId);
+        jdbc.update("INSERT INTO story_reports (story_id, parent_id, reason, note) VALUES (?, ?, 'SCARY', 'Kurt sahnesi')", storyId, parentId);
 
         MockHttpSession s = adminSession("testadmin", "TestAdmin123!");
+        mvc.perform(get("/admin/stories").param("filter", "reported").session(s))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Onay Bekleyen Masal")));
         mvc.perform(get("/admin/stories/" + storyId).session(s))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Onay Bekleyen Masal")))
+                .andExpect(content().string(containsString("Ebeveyn bildirimleri (1)")))
+                .andExpect(content().string(containsString("Korkutucu")))
+                .andExpect(content().string(containsString("Kurt sahnesi")))
                 .andExpect(content().string(containsString("Onay bekliyor")))   // durum kodu değil, Türkçe etiketi
                 .andExpect(content().string(containsString("Paylaşma")));
         mvc.perform(post("/admin/stories/" + storyId + "/moderate").session(s).with(csrf())

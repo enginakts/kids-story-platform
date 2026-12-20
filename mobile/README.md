@@ -1,3 +1,36 @@
+# Masal Dünyası — mobil uygulama
+
+## Play Store için yayın derlemesi
+
+1. **Backend adresi:** `src/config.ts` içindeki `PRODUCTION_URL` alanına üretim adresini yazın
+   (ör. `https://api.ornek.com`). `https://` ile başlamayan bir adresle yayın sürümü açılışta hata verir.
+2. **Yükleme anahtarı (bir kez):** Anahtar dosyasını projenin dışında saklayın ve yedekleyin;
+   kaybolursa Play Console'dan yükleme anahtarı sıfırlama istemek gerekir.
+
+   ```sh
+   keytool -genkeypair -v -storetype PKCS12 -keystore masal-upload.jks \
+     -alias masal-upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+3. **Anahtar bilgileri:** Proje içine değil, kullanıcı klasöründeki `~/.gradle/gradle.properties`
+   dosyasına yazın (Windows: `C:\Users\<kullanıcı>\.gradle\gradle.properties`):
+
+   ```properties
+   MASAL_UPLOAD_STORE_FILE=C:/anahtarlar/masal-upload.jks
+   MASAL_UPLOAD_STORE_PASSWORD=...
+   MASAL_UPLOAD_KEY_ALIAS=masal-upload
+   MASAL_UPLOAD_KEY_PASSWORD=...
+   ```
+
+   Bu bilgiler yoksa yayın derlemesi açık bir hata mesajıyla durur; hata ayıklama anahtarıyla
+   imzalanmış paket üretilmez.
+4. **Sürüm numarası:** Her yüklemede `android/app/build.gradle` içindeki `versionCode` bir artırılır,
+   `versionName` kullanıcıya görünen sürümdür (ör. `1.0.1`).
+5. **Derleme:** `cd android && ./gradlew bundleRelease` →
+   `android/app/build/outputs/bundle/release/app-release.aab` Play Console'a yüklenir.
+   Play App Signing açık kalmalıdır (Google uygulamayı kendi anahtarıyla yeniden imzalar).
+6. **Mağaza simgesi:** `store/play-icon-512.png` (512 × 512).
+
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
 # Getting Started

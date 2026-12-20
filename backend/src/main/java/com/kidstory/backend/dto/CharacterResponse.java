@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * visual_anchor_tokens ve üretim alanları ebeveyne gösterilmez. images: yöneticinin yüklediği örnek resimlerin
- * adresleri (/library/images/{id}); ilki kapak olarak kullanılır, boşsa arayüz hazır gravürü
+ * adresleri (/library/images/{id}); ilki kapak olarak kullanılır, boşsa arayüz hazır çizimi
  * (artUrl; türün resmi yoksa null) gösterir.
  */
 public record CharacterResponse(Long id, String name, String species, String speciesCode, String colorCode,

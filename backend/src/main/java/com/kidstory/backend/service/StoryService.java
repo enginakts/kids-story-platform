@@ -52,6 +52,7 @@ public class StoryService {
     private final ContentFilterService contentFilter;
     private final MediaStorage storage;
     private final SaveQuotaService saveQuota;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     /** Başlık en fazla bu kadar karakter olabilir (ebeveyn düzenlemesi). */
     static final int MAX_TITLE = 160;
@@ -108,8 +109,9 @@ public class StoryService {
     @Transactional(readOnly = true)
     public List<StorySummaryResponse> list(Long parentId) {
         Set<Long> withAudio = new HashSet<>(scenes.findStoryIdsWithFullAudio(parentId));
+        Set<Long> favorites = favoriteIds(parentId);
         return stories.findByParentIdAndSavedAtIsNotNullOrderByCreatedAtDesc(parentId).stream()
-                .map(s -> StorySummaryResponse.from(s, withAudio.contains(s.getId()))).toList();
+                .map(s -> StorySummaryResponse.from(s, withAudio.contains(s.getId()), favorites.contains(s.getId()))).toList();
     }
 
     /** Yalnızca bu ebeveynin bu çocuğu için üretilmiş masallar (çocuğun sahipliğini çağıran ayrıca doğrular). */
@@ -131,8 +133,9 @@ public class StoryService {
                         s.getAudioDurationSeconds()))
                 .toList();
         StoryDetailResponse.Progress audioStatus = audio.status(storyId, sceneList);
-        return new StoryDetailResponse(StorySummaryResponse.from(story, "READY".equals(audioStatus.status())),
-                StoryCatalog.style(story.getNarrationStyle()), list, audioStatus, images.status(storyId, sceneList));
+        return new StoryDetailResponse(
+                StorySummaryResponse.from(story, "READY".equals(audioStatus.status()), favoriteIds(parentId).contains(storyId)),
+                StoryCatalog.style(story.getNarrationStyle()), list, audioStatus, images.status(storyId, sceneList), recipe(story));
     }
 
     /** "Son üretilen": süresi dolmamış en yeni geçici masal (childId null ise bütün çocuklar için). */
@@ -175,6 +178,77 @@ public class StoryService {
         stories.delete(story);
         deleteFilesAfterCommit(storyId);
         return childId;
+    }
+
+    /** Favorilere ekler ya da çıkarır. Yalnızca kaydedilmiş masal favori olabilir (geçici masal 24 saatte silinir). */
+    @Transactional
+    public StorySummaryResponse favorite(Long parentId, Long storyId, boolean on) {
+        Story story = owned(parentId, storyId);
+        if (on) {
+            if (story.getSavedAt() == null) {
+                throw new ConflictException("Favorilere eklemek için önce masalı kaydedin.");
+            }
+            jdbc.update("INSERT INTO story_favorites (parent_id, story_id) VALUES (?, ?) ON CONFLICT (parent_id, story_id) DO NOTHING",
+                    parentId, storyId);
+        } else {
+            jdbc.update("DELETE FROM story_favorites WHERE parent_id = ? AND story_id = ?", parentId, storyId);
+        }
+        return StorySummaryResponse.from(story, false, on);
+    }
+
+    /**
+     * Reels'te paylaşma isteği: masal yönetici onayına düşer, onaylanınca akışta görünür.
+     * Yalnızca kaydedilmiş ve hazır masal paylaşılabilir. Reddedilmiş masal yeniden gönderilemez.
+     */
+    @Transactional
+    public StorySummaryResponse share(Long parentId, Long storyId) {
+        Story story = owned(parentId, storyId);
+        if (story.getSavedAt() == null || story.getStatus() != StoryEnums.Status.COMPLETED) {
+            throw new ConflictException("Paylaşmak için önce masalı kaydedin.");
+        }
+        if (story.getVisibility() == StoryEnums.Visibility.PUBLIC) {
+            return StorySummaryResponse.from(story, false, favoriteIds(parentId).contains(storyId));
+        }
+        if (story.getModerationStatus() == StoryEnums.ModerationStatus.REJECTED) {
+            throw new ConflictException("Bu masal paylaşıma uygun bulunmadı.");
+        }
+        story.setVisibility(StoryEnums.Visibility.PUBLIC);
+        if (story.getModerationStatus() == StoryEnums.ModerationStatus.APPROVED) {
+            story.setPublishedAt(java.time.Instant.now()); // daha önce onaylanmış: yeniden incelemeye gerek yok
+        } else {
+            story.setModerationStatus(StoryEnums.ModerationStatus.PENDING);
+        }
+        return StorySummaryResponse.from(story, false, favoriteIds(parentId).contains(storyId));
+    }
+
+    /** Paylaşımı kaldırır: masal akıştan hemen çıkar; beğeniler silinir. */
+    @Transactional
+    public StorySummaryResponse unshare(Long parentId, Long storyId) {
+        Story story = owned(parentId, storyId);
+        story.setPublishedAt(null);
+        story.setVisibility(StoryEnums.Visibility.PRIVATE);
+        boolean reported = Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM story_reports WHERE story_id = ?)", Boolean.class, storyId));
+        if (story.getModerationStatus() == StoryEnums.ModerationStatus.PENDING && !reported) {
+            story.setModerationStatus(StoryEnums.ModerationStatus.NOT_REQUESTED); // onay kuyruğundan çıkar
+        }
+        jdbc.update("DELETE FROM story_likes WHERE story_id = ?", storyId);
+        return StorySummaryResponse.from(story, false, favoriteIds(parentId).contains(storyId));
+    }
+
+    private Set<Long> favoriteIds(Long parentId) {
+        return new HashSet<>(jdbc.queryForList("SELECT story_id FROM story_favorites WHERE parent_id = ?", Long.class, parentId));
+    }
+
+    private StoryDetailResponse.Recipe recipe(Story story) {
+        List<Long> sides = storyCharacters.findByStoryIdOrderByIdAsc(story.getId()).stream()
+                .map(link -> link.getCharacter().getId()).toList();
+        String length = java.util.Arrays.stream(StoryEnums.Length.values())
+                .filter(l -> l.scenes() == story.getTotalScenes()).map(Enum::name).findFirst().orElse(null);
+        ChildProfile child = story.getChild();
+        return new StoryDetailResponse.Recipe(child == null || !child.isActive() ? null : child.getId(),
+                story.getPrimaryCharacter().getId(), sides, story.getPrimaryLocation().getId(),
+                story.getTheme().name(), story.getNarrationStyle().name(), length, story.isPersonalizedUsed());
     }
 
     /** Ebeveyn başlığı sonradan düzenler (güvenlik denetiminden geçer). */

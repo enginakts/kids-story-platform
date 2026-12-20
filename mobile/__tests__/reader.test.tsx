@@ -54,7 +54,11 @@ const reply = (status: number, body?: unknown) => ({
 let routes: Record<string, () => unknown>;
 let calls: { key: string; body: unknown }[];
 let tree: Renderer;
-const navigation = { goBack: jest.fn(), replace: jest.fn() };
+const navigation = {
+  goBack: jest.fn(),
+  replace: jest.fn(),
+  navigate: jest.fn(),
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -231,6 +235,138 @@ describe('okuyucu', () => {
     expect(navigation.goBack).toHaveBeenCalled();
   });
 
+  test('masal neden seçilerek bildirilir; teşekkür mesajı gösterilir', async () => {
+    routes['POST /42/report'] = () => reply(204);
+    await reader();
+    await press('Bu masalı bildir');
+    await press('Bildir');
+    expect(shown()).toContain('Lütfen bir neden seçin');
+    expect(calls.some(c => c.key === 'POST /42/report')).toBe(false);
+    await press('Neden: Korkutucu');
+    await act(async () =>
+      tree.root.findByType(TextInput).props.onChangeText('  Kurt sahnesi  '),
+    );
+    await press('Bildir');
+    expect(calls.find(c => c.key === 'POST /42/report')?.body).toEqual({
+      reason: 'SCARY',
+      note: 'Kurt sahnesi',
+    });
+    expect(shown()).toContain('Bildiriminiz ekibimize ulaştı');
+    await press('Tamam');
+    expect(shown()).not.toContain('Bildiriminiz ekibimize ulaştı');
+  });
+
+  test('kaydedilmiş masal favorilere eklenir; olmazsa geri alınır', async () => {
+    routes['GET /42'] = () =>
+      reply(200, {
+        ...detail,
+        story: { ...story, saved: true, favorite: false },
+      });
+    routes['PUT /42/favorite'] = () =>
+      reply(200, { ...story, saved: true, favorite: true });
+    await reader();
+    await press('Favorilere ekle');
+    expect(calls.some(c => c.key === 'PUT /42/favorite')).toBe(true);
+    expect(find('Favorilerden çıkar')).toBeTruthy();
+    // Sunucu reddederse kalp eski haline döner ve hata gösterilir
+    routes['DELETE /42/favorite'] = () => reply(409, { detail: 'Olmadı' });
+    await press('Favorilerden çıkar');
+    expect(find('Favorilerden çıkar')).toBeTruthy();
+    expect(shown()).toContain('Olmadı');
+  });
+
+  test('kaydedilmiş masal Keşfet için paylaşılır, onay beklerken geri alınır; başlığı değişir', async () => {
+    let shared = 'NONE';
+    let title = story.title;
+    routes['GET /42'] = () =>
+      reply(200, {
+        ...detail,
+        story: { ...story, title, saved: true, shareStatus: shared },
+      });
+    routes['POST /42/share'] = () => {
+      shared = 'PENDING';
+      return reply(200, { ...story, saved: true, shareStatus: shared });
+    };
+    routes['DELETE /42/share'] = () => {
+      shared = 'NONE';
+      return reply(200, { ...story, saved: true, shareStatus: shared });
+    };
+    routes['PUT /42/title'] = () => {
+      title = 'Ay Işığında Çilek';
+      return reply(200, { ...story, title, saved: true });
+    };
+    await reader();
+    await press('Sonraki sahne');
+    await press('Masalın sonu');
+    await press("Keşfet'te paylaş");
+    expect(shown()).toContain('"Minik"');
+    await press('Paylaş');
+    expect(calls.some(c => c.key === 'POST /42/share')).toBe(true);
+    expect(shown()).toContain('Paylaşım onay bekliyor');
+    await press('Paylaşımı geri al');
+    await press('Paylaşımı kaldır');
+    expect(calls.some(c => c.key === 'DELETE /42/share')).toBe(true);
+    expect(find("Keşfet'te paylaş")).toBeTruthy();
+
+    await press('Başlığı değiştir');
+    await act(async () =>
+      tree.root.findByType(TextInput).props.onChangeText('Ay Işığında Çilek'),
+    );
+    await press('Kaydet');
+    expect(calls.find(c => c.key === 'PUT /42/title')?.body).toEqual({
+      title: 'Ay Işığında Çilek',
+    });
+    expect(calls.some(c => c.key === 'POST /42/save')).toBe(false);
+  });
+
+  test('masal sonunda aynı kahramanlarla yeni masal sihirbazı açılır', async () => {
+    const recipe = {
+      childId: 7,
+      primaryCharacterId: 1,
+      sideCharacterIds: [2],
+      locationId: 3,
+      theme: 'SHARING',
+      narrationStyle: 'WARM',
+      length: 'SHORT',
+      includeChild: true,
+    };
+    routes['GET /42'] = () => reply(200, { ...detail, recipe });
+    await reader();
+    await press('Sonraki sahne');
+    await press('Masalın sonu');
+    await press('Aynı kahramanlarla yeni masal');
+    expect(navigation.navigate).toHaveBeenCalledWith('CreateStory', { recipe });
+  });
+
+  test('uyku zamanlayıcısı süre dolunca sesi durdurur; gece modu açılıp kapanır', async () => {
+    await reader();
+    await press('Okuma ayarları: gece modu ve uyku zamanlayıcısı');
+    const nightBox = () =>
+      tree.root
+        .findAll(
+          n =>
+            n.props.accessibilityRole === 'checkbox' &&
+            typeof n.props.onPress === 'function',
+        )
+        .find(n =>
+          n.findAllByType(Text).some(t => t.props.children === 'Gece modu'),
+        )!;
+    await act(async () => nightBox().props.onPress());
+    expect(nightBox().props.accessibilityState.checked).toBe(true);
+    await press('Uyku zamanlayıcısı: 10 dk');
+    await press('Tamam');
+    await press('Bu sahneyi dinle');
+    expect(shown()).toContain('Uyku zamanlayıcısı açık');
+    await tick(10 * 60_000);
+    expect(video().props.paused).toBe(true);
+    expect(shown()).toContain('Uyku zamanlayıcısı doldu');
+    // Ayarlar sonraki testlere taşınmasın
+    await press('Okuma ayarları: gece modu ve uyku zamanlayıcısı');
+    await act(async () => nightBox().props.onPress());
+    await press('Uyku zamanlayıcısı: Kapalı');
+    await press('Tamam');
+  });
+
   test('hazırlanan masal bekleme ekranına gider, bulunamayan hata gösterir', async () => {
     routes['GET /42'] = () =>
       reply(200, { ...detail, story: { ...story, status: 'GENERATING' } });
@@ -258,6 +394,39 @@ describe('Masallarım', () => {
     expect(mockNavigate).toHaveBeenCalledWith('StoryReader', { storyId: 42 });
     await press('Eski Masal, Ada için · Paylaşma, Hazır, Sesli');
     expect(mockNavigate).toHaveBeenCalledWith('StoryReader', { storyId: 7 });
+  });
+
+  test('favori varsa liste favorilere göre süzülebilir', async () => {
+    routes = {
+      'GET ': () =>
+        reply(200, [
+          {
+            ...story,
+            id: 7,
+            title: 'Sevilen Masal',
+            saved: true,
+            favorite: true,
+          },
+          { ...story, id: 8, title: 'Diğer Masal', saved: true },
+        ]),
+      'GET /latest': () => reply(204),
+    };
+    await render(<StoriesScreen />);
+    const tab = (label: string) =>
+      tree.root.find(
+        n =>
+          n.props.accessibilityRole === 'tab' &&
+          typeof n.props.onPress === 'function' &&
+          n
+            .findAllByType(Text)
+            .some(t => [t.props.children].flat().join('') === label),
+      );
+    expect(shown()).toContain('Diğer Masal');
+    await act(async () => tab('Favoriler (1)').props.onPress());
+    expect(shown()).toContain('Sevilen Masal');
+    expect(shown()).not.toContain('Diğer Masal');
+    await act(async () => tab('Tümü (2)').props.onPress());
+    expect(shown()).toContain('Diğer Masal');
   });
 
   test('masal yoksa boş durum, yüklenemezse hata', async () => {

@@ -37,7 +37,9 @@ export default function Screen({
 }: Props) {
   const insets = useSafeAreaInsets();
   const navHeight = useBottomNavHeight();
-  const bottom = withTabBar ? navHeight + spacing.lg : (footer ? 0 : insets.bottom) + spacing.lg;
+  const bottom = withTabBar
+    ? navHeight + spacing.lg
+    : (footer ? 0 : insets.bottom) + spacing.lg;
 
   const body = (
     <ScrollView
@@ -75,7 +77,9 @@ export default function Screen({
         body
       )}
       {footer ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
+        <View
+          style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}
+        >
           <View style={styles.footerContent}>{footer}</View>
         </View>
       ) : null}

@@ -62,7 +62,7 @@
             <div class="choice-grid">
                 <label class="choice" th:each="c : ${presets}" th:classappend="${c.cover() != null} ? 'has-photo'">
                     <input type="radio" th:field="*{primaryCharacterId}" th:value="${c.id}" required>
-                    <!-- Yöneticinin yüklediği örnek resim varsa büyük gösterilir; yoksa hazır gravür -->
+                    <!-- Yöneticinin yüklediği örnek resim varsa büyük gösterilir; yoksa hazır çizim -->
                     <img th:if="${c.cover() != null}" class="choice-photo" th:src="@{${c.cover()}}" th:alt="${c.name} + ' örnek resmi'" loading="lazy">
                     <span th:if="${c.cover() == null}" class="hero-thumb" aria-hidden="true" th:with="art=${@heroArt.of(c.species)}" th:style="${c.colorHex != null} ? '--card-bg:' + ${c.colorHex}">
                         <img th:if="${art}" th:src="@{'/img/heroes/' + ${art}}" alt=""><span th:unless="${art}" th:text="${#strings.substring(c.name, 0, 1)}">L</span></span>
@@ -85,10 +85,10 @@
             <p class="field-label">Mekân <span class="req" aria-hidden="true">*</span></p>
             <p class="alert alert-info" role="status" th:if="${#lists.isEmpty(locations)}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Şu anda seçilebilecek mekân yok. Lütfen daha sonra tekrar deneyin.</p>
             <div class="choice-grid">
-                <label class="choice" th:each="l : ${locations}" th:classappend="${l.cover() != null} ? 'has-photo'">
+                <label class="choice" th:each="l : ${locations}" th:classappend="${l.picture() != null} ? 'has-photo'">
                     <input type="radio" th:field="*{locationId}" th:value="${l.id}" required>
-                    <img th:if="${l.cover() != null}" class="choice-photo" th:src="@{${l.cover()}}" th:alt="${l.name} + ' örnek resmi'" loading="lazy">
-                    <svg th:if="${l.cover() == null}" class="apple place-mark" aria-hidden="true"><use href="#apple"/></svg>
+                    <img th:if="${l.picture() != null}" class="choice-photo" th:src="@{${l.picture()}}" th:alt="${l.name} + ' resmi'" loading="lazy">
+                    <svg th:if="${l.picture() == null}" class="apple place-mark" aria-hidden="true"><use href="#apple"/></svg>
                     <span><strong th:text="${l.name}">Çiçekli Orman</strong><br><span class="muted" th:text="${l.environmentType}">Orman</span></span>
                 </label>
             </div>

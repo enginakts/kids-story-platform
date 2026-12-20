@@ -15,6 +15,8 @@
                 <li class="chip"><span th:replace="~{admin/labels :: theme(${s.theme})}"></span></li>
                 <li><span th:replace="~{admin/labels :: status(${s.status})}"></span></li>
                 <li><span th:replace="~{admin/labels :: moderation(${s.moderation})}"></span></li>
+                <li class="chip chip-primary" th:if="${share == 'REQUESTED'}">Reels paylaşma isteği</li>
+                <li class="chip chip-primary" th:if="${share == 'PUBLISHED'}">Reels'te yayında</li>
             </ul>
             <p class="page-lead" th:text="${s.parentEmail} + ' · ' + ${#temporals.format(s.createdAt, 'dd.MM.yyyy HH:mm')}">e-posta</p>
         </div>
@@ -30,8 +32,20 @@
             </ol>
         </section>
         <section class="panel-ink" aria-labelledby="mod-title">
+            <div th:unless="${#lists.isEmpty(reports)}" aria-labelledby="reports-title">
+                <h2 id="reports-title" th:text="'Ebeveyn bildirimleri (' + ${#lists.size(reports)} + ')'">Ebeveyn bildirimleri</h2>
+                <ul class="report-list">
+                    <li th:each="r : ${reports}">
+                        <strong th:text="${ {'INAPPROPRIATE':'Uygunsuz içerik','SCARY':'Korkutucu','IMAGE':'Resim uygunsuz','OTHER':'Diğer'}.get(r.reason) ?: r.reason }">Korkutucu</strong>
+                        <span class="hint" th:text="${r.parentEmail} + ' · ' + ${#temporals.format(r.at, 'dd.MM.yyyy HH:mm')}">e-posta</span>
+                        <p th:if="${r.note}" th:text="${r.note}">Not</p>
+                    </li>
+                </ul>
+            </div>
             <h2 id="mod-title">İçerik onayı</h2>
             <p class="hint">Sahneleri okuyun. Onaylanan masal paylaşıma uygun sayılır; reddedilen masal paylaşılamaz. Karar ve gerekçe kaydedilir.</p>
+            <p class="hint" th:if="${share == 'REQUESTED'}"><strong>Ebeveyn bu masalı Reels'te paylaşmak istiyor.</strong> Onaylarsanız bütün ebeveynlerin akışında görünür; çocuğun adı "Minik" olarak gösterilir, adı okuyan seslendirme paylaşılmaz.</p>
+            <p class="hint" th:if="${share == 'PUBLISHED'}">Bu masal Reels'te yayında. Reddederseniz akıştan hemen kalkar.</p>
             <form th:action="@{/admin/stories/{id}/moderate(id=${s.id})}" method="post" class="form">
                 <div class="field">
                     <label for="reason">Gerekçe (isteğe bağlı)</label>

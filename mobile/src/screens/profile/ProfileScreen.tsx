@@ -20,6 +20,7 @@ import {
   MapPin,
   Trash2,
   UserRound,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react-native';
 import { exportAccount, getAccount, type Account } from '../../api/account';
@@ -132,6 +133,13 @@ export default function ProfileScreen() {
                 onRecheck={async () => setAccount(await getAccount())}
               />
             )}
+            <Section title="Aile">
+              <Row
+                icon={UsersRound}
+                title="Çocuklarım"
+                onPress={() => navigation.navigate('Children')}
+              />
+            </Section>
             <Section title="Hesap">
               <Row
                 icon={UserRound}

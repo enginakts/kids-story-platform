@@ -261,3 +261,50 @@ describe('bekleme ekranı', () => {
     expect(shown()).toContain('Masal bulunamadı');
   });
 });
+
+test('"aynı kahramanlarla yeni masal": seçimler dolu gelir, özetten gönderilir', async () => {
+  serve(base);
+  await wizard({
+    recipe: {
+      childId: 2,
+      primaryCharacterId: 11,
+      sideCharacterIds: [12, 99], // 99 artık yayında değil: atlanır
+      locationId: 20,
+      theme: 'SHARING',
+      narrationStyle: 'WARM',
+      length: 'LONG', // seçeneklerde yok: varsayılan kullanılır
+      includeChild: false,
+    },
+  });
+  expect(shown()).toContain('Her şey hazır mı?');
+  await press('Masalı oluştur (1 kredi)');
+  expect(posts).toEqual([
+    {
+      childId: 2,
+      includeChild: false,
+      primaryCharacterId: 11,
+      sideCharacterIds: [12],
+      locationId: 20,
+      theme: 'SHARING',
+      narrationStyle: 'WARM',
+      length: 'MEDIUM',
+    },
+  ]);
+});
+
+test('tarifteki mekân kaldırıldıysa sihirbaz mekân adımında açılır', async () => {
+  serve(base);
+  await wizard({
+    recipe: {
+      childId: 1,
+      primaryCharacterId: 10,
+      sideCharacterIds: [],
+      locationId: 77,
+      theme: 'SHARING',
+      narrationStyle: 'WARM',
+      length: 'MEDIUM',
+      includeChild: true,
+    },
+  });
+  expect(shown()).toContain('Masal nerede geçsin?');
+});

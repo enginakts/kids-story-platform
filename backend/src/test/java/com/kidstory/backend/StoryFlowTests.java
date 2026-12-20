@@ -236,6 +236,133 @@ class StoryFlowTests {
     }
 
     @Test
+    void parentReportsStoryAndItWaitsForAdminReview() throws Exception {
+        long storyId = completed();
+        String url = "/api/v1/stories/" + storyId + "/report";
+        mvc.perform(post(url).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"NONSENSE\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.reason").exists());
+        mvc.perform(post(url).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"OTHER\",\"note\":\"" + "a".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.note").exists());
+
+        mvc.perform(post(url).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SCARY\",\"note\":\"  Kurt sahnesi korkuttu  \"}"))
+                .andExpect(status().isNoContent());
+        // Yeniden bildirmek ikinci kayıt açmaz, mevcut kaydı günceller
+        mvc.perform(post(url).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"IMAGE\",\"note\":\"Resim de uygunsuz\"}"))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForList("SELECT reason || '|' || note FROM story_reports WHERE story_id = ?", String.class, storyId))
+                .containsExactly("IMAGE|Resim de uygunsuz");
+        assertThat(jdbc.queryForObject("SELECT moderation_status FROM stories WHERE id = ?", String.class, storyId)).isEqualTo("PENDING");
+
+        String other = JsonPath.read(mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"%s","password":"Parola123!","firstName":"B","lastName":"C","consent":true}
+                """.formatted(UUID.randomUUID() + "@example.com"))).andReturn().getResponse().getContentAsString(), "$.accessToken");
+        mvc.perform(post(url).header("Authorization", "Bearer " + other).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SCARY\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void savedStoryCanBeFavoritedAndDetailCarriesWizardRecipe() throws Exception {
+        long storyId = completed();
+        String fav = "/api/v1/stories/" + storyId + "/favorite";
+        // Geçici masal favori olamaz
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(fav).header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/stories/" + storyId + "/save").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(fav).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.favorite").value(true));
+        // İki kez eklemek sorun çıkarmaz
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(fav).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/stories").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$[?(@.id == " + storyId + ")].favorite").value(org.hamcrest.Matchers.contains(true)));
+        mvc.perform(get("/api/v1/stories/" + storyId).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.story.favorite").value(true))
+                .andExpect(jsonPath("$.recipe.primaryCharacterId").isNumber())
+                .andExpect(jsonPath("$.recipe.locationId").isNumber())
+                .andExpect(jsonPath("$.recipe.childId").isNumber())
+                .andExpect(jsonPath("$.recipe.theme").isString())
+                .andExpect(jsonPath("$.recipe.length").isString());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(fav).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.favorite").value(false));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM story_favorites WHERE story_id = ?", Integer.class, storyId)).isZero();
+    }
+
+    @Autowired com.kidstory.backend.service.AdminService admin;
+
+    @Test
+    void sharedStoryAppearsInReelsAfterApprovalWithoutChildNameOrVoice() throws Exception {
+        long storyId = completed();
+        String auth = "Bearer " + token;
+        // Kaydedilmemiş masal paylaşılamaz
+        mvc.perform(post("/api/v1/stories/" + storyId + "/share").header("Authorization", auth)).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/stories/" + storyId + "/save").header("Authorization", auth)).andExpect(status().isOk());
+        jdbc.update("UPDATE story_scenes SET audio_url = 'stories/x/1.mp3' WHERE story_id = ? AND scene_number = 1", storyId);
+        mvc.perform(post("/api/v1/stories/" + storyId + "/share").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.shareStatus").value("PENDING"));
+
+        String viewer = JsonPath.read(mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"%s","password":"Parola123!","firstName":"B","lastName":"C","consent":true}
+                """.formatted(UUID.randomUUID() + "@example.com"))).andReturn().getResponse().getContentAsString(), "$.accessToken");
+        String reels = "/api/v1/reels";
+        // Onaydan önce akışta yok
+        mvc.perform(get(reels).header("Authorization", "Bearer " + viewer))
+                .andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isEmpty());
+
+        long adminId = jdbc.queryForObject("SELECT id FROM admins ORDER BY id LIMIT 1", Long.class);
+        admin.moderate(adminId, storyId, com.kidstory.backend.entity.StoryModerationReview.Decision.APPROVED, null, "127.0.0.1");
+        mvc.perform(get("/api/v1/stories/" + storyId).header("Authorization", auth)).andExpect(jsonPath("$.story.shareStatus").value("PUBLISHED"));
+
+        String reel = mvc.perform(get(reels).header("Authorization", "Bearer " + viewer))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        java.util.List<Object> mine = JsonPath.read(reel, "$[?(@.id == " + storyId + ")]");
+        assertThat(mine).hasSize(1);
+        assertThat(reel).doesNotContain("Ada").contains("Minik");
+        assertThat((Object) JsonPath.read(reel, "$[?(@.id == " + storyId + ")].scenes[0].audioUrl")).asString().doesNotContain("audio");
+        assertThat((Object) JsonPath.read(reel, "$[?(@.id == " + storyId + ")].recipe.childId")).asString().contains("null");
+        mvc.perform(get(reels + "/" + storyId + "/scenes/1/audio").header("Authorization", "Bearer " + viewer)).andExpect(status().isNotFound());
+
+        // Beğeni sayılır, iki kez beğenmek bir sayılır
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(reels + "/" + storyId + "/like")
+                .header("Authorization", "Bearer " + viewer)).andExpect(jsonPath("$.likes").value(1));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(reels + "/" + storyId + "/like")
+                .header("Authorization", "Bearer " + viewer)).andExpect(jsonPath("$.likes").value(1));
+
+        // Başka bir aile bildirirse masal yeniden incelenene kadar akıştan kalkar
+        mvc.perform(post("/api/v1/stories/" + storyId + "/report").header("Authorization", "Bearer " + viewer)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"SCARY\"}")).andExpect(status().isNoContent());
+        mvc.perform(get(reels).header("Authorization", "Bearer " + viewer))
+                .andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isEmpty());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(reels + "/" + storyId + "/like")
+                .header("Authorization", "Bearer " + viewer)).andExpect(status().isNotFound());
+
+        // Yeniden onaylanınca döner; sahibi paylaşımı kaldırınca akıştan çıkar
+        admin.moderate(adminId, storyId, com.kidstory.backend.entity.StoryModerationReview.Decision.APPROVED, null, "127.0.0.1");
+        mvc.perform(get(reels).header("Authorization", "Bearer " + viewer))
+                .andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isNotEmpty());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/stories/" + storyId + "/share")
+                .header("Authorization", auth)).andExpect(jsonPath("$.shareStatus").value("NONE"));
+        mvc.perform(get(reels).header("Authorization", "Bearer " + viewer))
+                .andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isEmpty());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM story_likes WHERE story_id = ?", Integer.class, storyId)).isZero();
+    }
+
+    @Test
+    void storiesCanBeListedPerChild() throws Exception {
+        long storyId = completed();
+        mvc.perform(post("/api/v1/stories/" + storyId + "/save").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/stories").param("childId", String.valueOf(childId)).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$[0].id").value(storyId));
+        mvc.perform(get("/api/v1/stories").param("childId", "999999").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void cannotUseAnotherParentsChildOrSeeTheirStory() throws Exception {
         long storyId = id(request(true));
         String other = JsonPath.read(mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""

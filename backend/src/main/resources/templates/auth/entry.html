@@ -9,7 +9,7 @@
 <header th:replace="~{fragments/layout :: publicNav}"></header>
 <main id="main" class="auth-page">
     <section class="book-spread" data-book th:attr="data-mode=${mode}">
-        <div th:replace="~{fragments/layout :: bookPlate(${mode == 'register'} ? 'paylasma' : 'aile', 'Masal kitabından bir tavşan resmi')}"></div>
+        <div th:replace="~{fragments/layout :: bookPlate(${mode == 'register'} ? 'paylasma' : 'aile', 'Masal kitabından bir resim: Pamuk ve dostları')}"></div>
 
         <!-- Sayfa 13: giriş -->
         <div class="book-page book-form" data-leaf="login" data-title="Giriş yap" data-plate="aile" data-folio="12" th:hidden="${mode != 'login'}">

@@ -35,9 +35,11 @@ export default function RegisterScreen({ navigation }: Props) {
     if (!firstName.trim()) next.firstName = 'Ad zorunludur';
     if (!lastName.trim()) next.lastName = 'Soyad zorunludur';
     if (!email.trim()) next.email = 'E-posta zorunludur';
-    else if (!EMAIL.test(email.trim())) next.email = 'Geçerli bir e-posta girin';
+    else if (!EMAIL.test(email.trim()))
+      next.email = 'Geçerli bir e-posta girin';
     if (!password) next.password = 'Parola zorunludur';
-    else if (password.length < 8 || password.length > 72) next.password = 'Parola 8-72 karakter olmalıdır';
+    else if (password.length < 8 || password.length > 72)
+      next.password = 'Parola 8-72 karakter olmalıdır';
     if (!consent) next.consent = 'Devam etmek için ebeveyn onayı gereklidir';
     setErrors(next);
     setFormError(null);
@@ -60,12 +62,21 @@ export default function RegisterScreen({ navigation }: Props) {
 
   return (
     <AuthLayout
+      onBack={() =>
+        navigation.canGoBack()
+          ? navigation.goBack()
+          : navigation.navigate('Login')
+      }
       title="Ebeveyn hesabı oluşturun"
       subtitle="Hesabı ebeveyn açar; masallar çocuğunuzun profiline göre hazırlanır."
       footer={
         <View style={styles.footerRow}>
           <Text style={styles.footerText}>Hesabınız var mı?</Text>
-          <Button variant="text" title="Giriş yapın" onPress={() => navigation.navigate('Login')} />
+          <Button
+            variant="text"
+            title="Giriş yapın"
+            onPress={() => navigation.navigate('Login')}
+          />
         </View>
       }
     >
@@ -123,7 +134,8 @@ export default function RegisterScreen({ navigation }: Props) {
         returnKeyType="done"
       />
       <Checkbox checked={consent} onChange={setConsent} error={errors.consent}>
-        18 yaşından büyük olduğumu ve çocuğum adına KVKK aydınlatma metnini onayladığımı kabul ediyorum.
+        18 yaşından büyük olduğumu ve çocuğum adına KVKK aydınlatma metnini
+        onayladığımı kabul ediyorum.
       </Checkbox>
       <Button title="Hesap oluştur" onPress={submit} loading={loading} />
     </AuthLayout>
@@ -132,7 +144,12 @@ export default function RegisterScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', gap: spacing.sm },
-  nameCol: { flex: 1 },
-  footerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
+  nameCol: { flex: 1, minWidth: 0 },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
   footerText: { ...type.body, color: colors.inkMuted },
 });

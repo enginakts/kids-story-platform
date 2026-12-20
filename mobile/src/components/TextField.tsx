@@ -1,5 +1,6 @@
 import { useState, type Ref } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -72,7 +73,11 @@ export default function TextField({
             hitSlop={8}
             style={styles.eye}
           >
-            {hidden ? <Eye size={20} color={colors.inkMuted} /> : <EyeOff size={20} color={colors.inkMuted} />}
+            {hidden ? (
+              <Eye size={20} color={colors.inkMuted} />
+            ) : (
+              <EyeOff size={20} color={colors.inkMuted} />
+            )}
           </Pressable>
         )}
       </View>
@@ -88,9 +93,11 @@ export default function TextField({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xs },
+  // minWidth 0: yan yana iki alan (Ad/Soyad) sütununa sığsın, taşmasın
+  wrap: { gap: spacing.xs, minWidth: 0 },
   label: { ...type.label, color: colors.ink },
   field: {
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 52,
@@ -103,11 +110,15 @@ const styles = StyleSheet.create({
   fieldError: { borderColor: colors.danger },
   input: {
     flex: 1,
+    minWidth: 0,
+    width: '100%',
     ...type.body,
     color: colors.ink,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     minHeight: 50,
+    // Web önizlemesinde tarayıcının siyah odak çerçevesi çıkmasın; odak, alanın koyu kenarlığıyla gösteriliyor
+    ...Platform.select({ web: { outlineWidth: 0 }, default: {} }),
   },
   eye: {
     width: touch.min,

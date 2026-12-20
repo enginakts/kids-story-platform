@@ -45,6 +45,12 @@ public class AuthPageController {
         return "kvkk";
     }
 
+    /** Hesap silme adımları ve silinen/kalan veriler (Google Play hesap silme bağlantısı). Herkese açık. */
+    @GetMapping("/hesap-silme")
+    String accountDeletion() {
+        return "hesap-silme";
+    }
+
     /** Giriş ve kayıt aynı kitabın iki sayfasıdır; ikisi de auth/entry şablonunu açar, "mode" açık sayfayı seçer. */
     @GetMapping("/login")
     String login(Model model) {
