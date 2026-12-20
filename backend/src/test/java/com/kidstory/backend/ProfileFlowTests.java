@@ -258,7 +258,7 @@ class ProfileFlowTests {
                         .content("{\"confirmWord\":\"SİL\",\"password\":\"YeniParola456!\"}"))
                 .andExpect(status().isNoContent());
         assertThat(count("SELECT count(*) FROM parents WHERE id = ?", parentId)).isZero();
-        mvc.perform(get("/api/v1/account").header("Authorization", token)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/account").header("Authorization", token)).andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -77,6 +77,12 @@ class AdminPanelTests {
         registerParent(email);
         long parentId = jdbc.queryForObject("SELECT id FROM parents WHERE email = ?", Long.class, email);
         MockHttpSession s = adminSession("testadmin", "TestAdmin123!");
+        assertThat(jdbc.queryForObject("SELECT last_login_at FROM admins WHERE username = 'testadmin'", java.sql.Timestamp.class)).isNotNull();
+
+        MockHttpSession parentSession = new MockHttpSession();
+        mvc.perform(post("/login").session(parentSession).with(csrf()).param("username", email).param("password", "Parola123!"))
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/app/children"));
+        assertThat(jdbc.queryForObject("SELECT last_login_at FROM parents WHERE id = ?", java.sql.Timestamp.class, parentId)).isNotNull();
 
         mvc.perform(post("/admin/parents/" + parentId + "/credits").session(s).with(csrf()).param("amount", "5"))
                 .andExpect(status().is3xxRedirection());
@@ -88,8 +94,18 @@ class AdminPanelTests {
 
         mvc.perform(post("/admin/parents/" + parentId + "/active").session(s).with(csrf()).param("active", "false"))
                 .andExpect(status().is3xxRedirection());
+        // Açık oturum bir sonraki istekte kapanır
+        mvc.perform(get("/app/children").session(parentSession))
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/login?suspended"));
+        assertThat(parentSession.isInvalid()).isTrue();
+        // Doğru parolada askıya alındığı söylenir, yanlış parolada hesabın durumu ele verilmez
         mvc.perform(post("/login").with(csrf()).param("username", email).param("password", "Parola123!"))
-                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).doesNotEndWith("/app/children"));
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/login?suspended"));
+        mvc.perform(post("/login").with(csrf()).param("username", email).param("password", "YanlisParola1!"))
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/login?error"));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"Parola123!\"}".formatted(email)))
+                .andExpect(status().isForbidden());
         assertThat(audits("PARENT_CREDITS")).isPositive();
         assertThat(audits("PARENT_SUSPENDED")).isPositive();
     }

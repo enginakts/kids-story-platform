@@ -19,13 +19,13 @@ Proje küçük, test edilebilir adımlarla ilerler. Her adım hem web arayüzün
 | 5 | Masal sihirbazı; Trendyol LLM ile metin, Gemini Flash ile sahnelere bölme; içerik güvenliği, kredi | Vize | İncelemede |
 | 6 | Görsel üretimi (Cloudflare FLUX.2 klein), karakter referans portreleri ve dosya depolama | Vize | İncelemede |
 | 7 | TTS (Gemini TTS, yedek Azure Speech; ilk sürümde Kikiri) ve masal okuyucu | Vize | İncelemede |
-| 8 | Kütüphane, favoriler ve ebeveyn kilidi | Vize | Planlandı |
-| 9 | Özel/herkese açık masal, keşfet, denetim kuyruğu | Vize | Planlandı |
-| 10 | Yönetim paneli: kullanıcı, masal, kara liste, prompt, sağlayıcı yönetimi | Vize | Planlandı |
+| 8 | Kütüphane, favoriler ve ebeveyn kilidi | Vize | Kısmen: favoriler mobilde; ebeveyn kilidi yok |
+| 9 | Özel/herkese açık masal, keşfet, denetim kuyruğu | Vize | Yapıldı: Keşfet (mobil), onay kuyruğu, bildirme |
+| 10 | Yönetim paneli: kullanıcı, masal, kara liste, prompt, sağlayıcı yönetimi | Vize | Kısmen: kullanıcı, masal, sağlayıcı; kara liste ve prompt panelden yönetilemiyor |
 | 11 | Etkileşimli masal: iki seçenekli devam | Final | Planlandı |
 | 12 | Masal sonrası sohbet asistanı | Final | Planlandı |
-| 13 | Abonelik ve ödeme | Ticari | Planlandı |
-| 14 | Mobil uygulama | Sonrası | Planlandı |
+| 13 | Abonelik ve ödeme | Ticari | Kısmen: kredi paketi ve web ödemesi kodlandı, satış kapalı |
+| 14 | Mobil uygulama | Sonrası | Yapıldı; Play Store yayını bekliyor |
 
 ## Adım kuralları
 

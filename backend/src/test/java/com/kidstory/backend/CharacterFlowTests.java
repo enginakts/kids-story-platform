@@ -175,6 +175,13 @@ class CharacterFlowTests {
 
         createLocation(admin, unique("Canavar Mağarası")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("çocuklar için uygun değil")));
+        // İngilizce resim tarifi de denetlenir (V28)
+        mvc.perform(multipart("/admin/locations").file(png("koy.png", 640, 480)).session(admin).with(csrf())
+                        .param("name", unique("Gece Ormanı")).param("environmentType", "Orman")
+                        .param("atmosphereDescription", "Sessiz bir orman")
+                        .param("visualAnchorTokens", "a dark scary forest with blood on the trees")
+                        .param("lightingStyle", "moonlight").param("recurringLandmarks", "an old oak"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("çocuklar için uygun değil")));
     }
 
     @Test

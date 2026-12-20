@@ -21,11 +21,13 @@ public final class ChildNamePersonalizer {
     }
 
     public static String apply(String text, String placeholder, String name) {
-        Pattern p = Pattern.compile("(?<!\\p{L})" + Pattern.quote(placeholder) + "(?:(['’])(\\p{L}+))?(?!\\p{L})");
+        Pattern p = Pattern.compile("(?<!\\p{L})" + Pattern.quote(placeholder)
+                + "(?:(['’])(\\p{L}+))?(?!\\p{L})(?:(\\s+)(da|de|DA|DE|mı|mi|mu|mü|mısın|misin|musun|müsün)(?!\\p{L}))?");
         Matcher m = p.matcher(text);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            String replacement = m.group(2) == null ? name : name + "'" + inflect(name, m.group(2));
+            String word = m.group(2) == null ? name : name + "'" + inflect(name, m.group(2));
+            String replacement = m.group(4) == null ? word : word + m.group(3) + particle(word, m.group(4));
             m.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
         m.appendTail(out);
@@ -70,6 +72,23 @@ public final class ChildNamePersonalizer {
             return endsVowel ? "y" + i4 : i4;
         }
         return suffix;
+    }
+
+    /** Ayrı yazılan "da/de" ve soru eki "mı/mi/mu/mü" önündeki kelimenin son ünlüsüne uyar ("Ada da", "Can mı", "Ömür mü"). */
+    static String particle(String word, String particle) {
+        String w = word.toLowerCase(TR).replace("'", "");
+        char vowel = lastVowel(w);
+        boolean back = BACK.indexOf(vowel) >= 0;
+        boolean round = ROUND.indexOf(vowel) >= 0;
+        String p = particle.toLowerCase(TR);
+        String out;
+        if (p.equals("da") || p.equals("de")) {
+            out = back ? "da" : "de";
+        } else {
+            String i4 = back ? (round ? "u" : "ı") : (round ? "ü" : "i");
+            out = "m" + i4 + (p.length() > 2 ? "s" + i4 + "n" : "");
+        }
+        return particle.equals(particle.toUpperCase(TR)) ? out.toUpperCase(TR) : out;
     }
 
     private static char lastVowel(String word) {

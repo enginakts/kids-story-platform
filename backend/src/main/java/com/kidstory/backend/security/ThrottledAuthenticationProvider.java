@@ -5,17 +5,22 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.Authentication;
 
+import java.util.function.Consumer;
+
 /** Web formu, yönetici formu ve mobil API girişi aynı kilitleme kuralından geçer. */
 public class ThrottledAuthenticationProvider implements AuthenticationProvider {
 
     private final AuthenticationProvider delegate;
     private final LoginAttemptService attempts;
     private final String realm;
+    private final Consumer<Authentication> onSuccess;
 
-    public ThrottledAuthenticationProvider(AuthenticationProvider delegate, LoginAttemptService attempts, String realm) {
+    public ThrottledAuthenticationProvider(AuthenticationProvider delegate, LoginAttemptService attempts, String realm,
+                                           Consumer<Authentication> onSuccess) {
         this.delegate = delegate;
         this.attempts = attempts;
         this.realm = realm;
+        this.onSuccess = onSuccess;
     }
 
     @Override
@@ -27,6 +32,7 @@ public class ThrottledAuthenticationProvider implements AuthenticationProvider {
         try {
             Authentication result = delegate.authenticate(authentication);
             attempts.reset(realm, login);
+            onSuccess.accept(result);
             return result;
         } catch (BadCredentialsException e) {
             attempts.recordFailure(realm, login);

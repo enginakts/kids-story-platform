@@ -1,13 +1,17 @@
 package com.kidstory.backend.config;
 
 import com.kidstory.backend.entity.Role;
+import com.kidstory.backend.security.AccountActivityService;
+import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.security.LoginAttemptService;
+import com.kidstory.backend.security.SuspendedParentFilter;
 import com.kidstory.backend.security.ThrottledAuthenticationProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
@@ -20,7 +24,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 import java.util.Map;
 
@@ -34,6 +41,15 @@ import java.util.Map;
 @Configuration
 public class SecurityConfig {
 
+    /**
+     * Sayfalar yalnızca kendi sunucumuzdan betik, stil, resim ve ses yükler. Satır içi betikler (sayfaya gömülü
+     * masal verisi) için 'unsafe-inline' gerekir; dış kaynak yine yüklenemez. Ödeme formu iyzico'ya yönlenir.
+     */
+    static final String CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            + "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; "
+            + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; "
+            + "form-action 'self' https://*.iyzipay.com";
+
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -41,19 +57,21 @@ public class SecurityConfig {
 
     @Bean
     AuthenticationProvider parentAuthProvider(@Qualifier("parentUserDetailsService") UserDetailsService service,
-                                              PasswordEncoder encoder, LoginAttemptService attempts) {
-        return throttled(service, encoder, attempts, "parent");
+                                              PasswordEncoder encoder, LoginAttemptService attempts,
+                                              AccountActivityService activity) {
+        return throttled(service, encoder, attempts, activity, "parent");
     }
 
     @Bean
     AuthenticationProvider adminAuthProvider(@Qualifier("adminUserDetailsService") UserDetailsService service,
-                                             PasswordEncoder encoder, LoginAttemptService attempts) {
-        return throttled(service, encoder, attempts, "admin");
+                                             PasswordEncoder encoder, LoginAttemptService attempts,
+                                             AccountActivityService activity) {
+        return throttled(service, encoder, attempts, activity, "admin");
     }
 
     @Bean
     @Order(1)
-    SecurityFilterChain apiChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain apiChain(HttpSecurity http, AccountActivityService activity) throws Exception {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("roles");
         authorities.setAuthorityPrefix("");
@@ -68,6 +86,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .anyRequest().hasAuthority(Role.PARENT))
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter)))
+                .addFilterBefore(new SuspendedParentFilter(activity), AuthorizationFilter.class)
                 .build();
     }
 
@@ -84,6 +103,7 @@ public class SecurityConfig {
                         .requestMatchers("/admin/ai", "/admin/ai/**", "/admin/admins", "/admin/admins/**",
                                 "/admin/usage", "/admin/usage/**", "/admin/keys", "/admin/keys/**").hasAuthority(Role.SUPER_ADMIN)
                         .anyRequest().hasAnyAuthority(Role.ADMIN, Role.SUPER_ADMIN))
+                .headers(SecurityConfig::browserHeaders)
                 .formLogin(f -> f.loginPage("/admin/login").defaultSuccessUrl("/admin", true)
                         .failureHandler(failureHandler("/admin/login")).permitAll())
                 .logout(l -> l.logoutUrl("/admin/logout").logoutSuccessUrl("/admin/login?logout"))
@@ -108,9 +128,11 @@ public class SecurityConfig {
     @Bean
     @Order(4)
     SecurityFilterChain webChain(HttpSecurity http,
-                                 @Qualifier("parentAuthProvider") AuthenticationProvider provider) throws Exception {
+                                 @Qualifier("parentAuthProvider") AuthenticationProvider provider,
+                                 AccountActivityService activity) throws Exception {
         return http
                 .authenticationProvider(provider)
+                .addFilterBefore(new SuspendedParentFilter(activity), AuthorizationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/", "/login", "/register", "/verify-email", "/kvkk", "/hesap-silme",
                                 "/forgot-password", "/reset-password", "/css/**", "/fonts/**", "/js/**", "/img/**", "/error",
@@ -118,6 +140,7 @@ public class SecurityConfig {
                                 "/nasil-calisir", "/ornek-masal", "/kahramanlar", "/mekan-ve-tema", "/guvenlik").permitAll()
                         .requestMatchers("/app/**").hasAuthority(Role.PARENT)
                         .anyRequest().denyAll())
+                .headers(SecurityConfig::browserHeaders)
                 .formLogin(f -> f.loginPage("/login").defaultSuccessUrl("/app/children", true)
                         .failureHandler(failureHandler("/login")).permitAll())
                 .logout(Customizer.withDefaults())
@@ -125,16 +148,31 @@ public class SecurityConfig {
     }
 
     private static AuthenticationProvider throttled(UserDetailsService service, PasswordEncoder encoder,
-                                                    LoginAttemptService attempts, String realm) {
+                                                    LoginAttemptService attempts, AccountActivityService activity,
+                                                    String realm) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(service);
         provider.setPasswordEncoder(encoder);
-        return new ThrottledAuthenticationProvider(provider, attempts, realm);
+        // Askıya alma ancak parola doğruysa söylenir; yanlış parolada hesabın durumu ele verilmez
+        provider.setPreAuthenticationChecks(user -> { });
+        provider.setPostAuthenticationChecks(user -> {
+            if (!user.isEnabled()) {
+                throw new DisabledException("Hesap askıya alındı");
+            }
+        });
+        return new ThrottledAuthenticationProvider(provider, attempts, realm,
+                auth -> activity.recordLogin(realm, ((AppUser) auth.getPrincipal()).id()));
+    }
+
+    private static void browserHeaders(HeadersConfigurer<HttpSecurity> headers) {
+        headers.contentSecurityPolicy(c -> c.policyDirectives(CSP))
+                .referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
     }
 
     private static ExceptionMappingAuthenticationFailureHandler failureHandler(String loginPage) {
         ExceptionMappingAuthenticationFailureHandler handler = new ExceptionMappingAuthenticationFailureHandler();
         handler.setDefaultFailureUrl(loginPage + "?error");
-        handler.setExceptionMappings(Map.of(LockedException.class.getName(), loginPage + "?locked"));
+        handler.setExceptionMappings(Map.of(LockedException.class.getName(), loginPage + "?locked",
+                DisabledException.class.getName(), loginPage + "?suspended"));
         return handler;
     }
 }

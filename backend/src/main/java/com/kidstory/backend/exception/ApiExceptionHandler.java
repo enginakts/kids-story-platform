@@ -70,6 +70,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "Çok fazla hatalı deneme. Lütfen daha sonra tekrar deneyin.");
     }
 
+    @ExceptionHandler(org.springframework.security.authentication.DisabledException.class)
+    ProblemDetail suspended() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "Hesabınız askıya alındı. Destek için bizimle iletişime geçin.");
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail unauthorized() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "E-posta veya parola hatalı");
