@@ -1,10 +1,19 @@
 package com.masaldunyasi
 
+import android.os.Bundle
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    // Açılış ekranını gösterir ve ardından temayı AppTheme'e çevirir; super.onCreate'ten önce olmalı.
+    installSplashScreen()
+    // react-native-screens: etkinlik yeniden kurulurken eski ekran durumunu geri yüklemeye çalışmasın.
+    super.onCreate(null)
+  }
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule

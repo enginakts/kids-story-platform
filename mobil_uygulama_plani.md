@@ -50,12 +50,13 @@ Expo'ya özel skill'ler proje saf React Native olduğu için kaldırıldı.
 - **Önizleme penceresi:** `npm run web` → `http://localhost:8081`, masaüstünde 411 × 891 telefon penceresi
   (react-native-web). Yalnızca telefonda çalışan paketler için önizlemede `*.web.ts` karşılıkları yazılır;
   telefon kodu bunlardan etkilenmez.
-- **Android:** `npx react-native run-android` (USB ile telefon ya da emülatör). Bu makinede Android SDK ve
+- **Android:** `npm run android` (USB ile telefon ya da emülatör; önce `adb reverse` kurar, bkz. `scripts/run-android.js`). Bu makinede Android SDK ve
   `MasalPixel` emülatörü kurulu; 17 Aralık 2026'da uygulama burada derlenip çalıştırıldı.
 - **Veri:** backend'deki hazır REST API (`/api/v1`), JWT ile. Erişim belirteci 15 dk, yenileme belirteci
   30 gün → belirteçler cihazın güvenli deposunda (Android Keystore / iOS Keychain, `react-native-keychain`)
-  tutulur, süresi dolunca sessizce yenilenir. Telefondan bilgisayardaki backend'e erişim: Android
-  emülatöründe `10.0.2.2:8080`, gerçek telefonda bilgisayarın yerel ağ IP'si.
+  tutulur, süresi dolunca sessizce yenilenir. Telefondan bilgisayardaki backend'e erişim: geliştirmede
+  hem emülatörde hem USB'li telefonda `localhost:8080` + `adb reverse` (backend'in ödeme/KVKK adresleri de
+  localhost olduğu için tarayıcıda da açılır); kablosuz denemede `DEV_LAN_URL` = bilgisayarın yerel ağ IP'si.
 
 ---
 
@@ -127,7 +128,8 @@ Expo'ya özel skill'ler proje saf React Native olduğu için kaldırıldı.
   401'de yenileme belirteciyle bir kez yeniler ve isteği tekrarlar; yenileme de başarısızsa oturumu kapatır.
   Hatalar backend'in `ProblemDetail` biçiminden (`detail`, `errors{alan: mesaj}`) okunur ve alanın altında gösterilir.
 - **Adres:** web önizlemesinde `/api` istekleri webpack üzerinden `localhost:8080`'e aktarılır (CORS gerekmez);
-  Android emülatöründe `10.0.2.2:8080`; gerçek telefonda bilgisayarın yerel IP'si (`src/config.ts`).
+  Android'de geliştirmede `localhost:8080` (`adb reverse`), kablosuzda `DEV_LAN_URL`; yayın derlemesinde
+  `RELEASE_API_URL` (https, henüz boş → istek atılmaz, açık hata verilir) (`src/config.ts`).
 - **Belirteç deposu:** telefonda `react-native-keychain`; web önizlemesinde `localStorage` (`*.web.ts`).
 - **Ortak bileşenler:** `Screen` (güvenli alan + zemin + kaydırma), `Button` (birincil/ikincil/metin),
   `TextField` (etiket, hata, parola göster/gizle), `Checkbox`, `ScreenHeader`, `EmptyState`, `BottomNav`.
@@ -155,6 +157,13 @@ Expo'ya özel skill'ler proje saf React Native olduğu için kaldırıldı.
     `MOBILE_WEB_CHECKOUT` kapalıyken uygulamada hiç görünmez; mağaza sürümünde kapalı kalır (`odeme_ve_paket_plani.md`).
 11. **Gerçek cihaz ve yayın** (istenirse): Android SDK ile telefonda deneme, simge, açılış ekranı,
     imzalı Android derlemesi (APK/AAB); iOS için Xcode (Mac gerekir).
+    - ✅ Adres yapılandırması (21 Aralık 2026): geliştirme/yayın ayrımı, `adb reverse` otomatik; emülatörde denendi.
+    - ✅ Ad, simge, açılış ekranı (21 Aralık 2026): uygulama adı "Masal Dünyası" (Android + iOS görünen ad);
+      simge web'deki marka elması (`symbol#apple`) — uyarlanabilir simge (`drawable/ic_launcher_foreground.xml`,
+      Android 13 temalı simge için tek renkli katman) + API 24–25 için PNG'ler; açılış ekranı
+      `core-splashscreen` ile zemin rengi + elma. Emülatörde denendi.
+    - ⏳ Gerçek telefonda deneme: telefon USB ile bağlanınca `npm run android`.
+    - Kalan: yayın derlemesi (ProGuard, APK/AAB, yayında performans) — HTTPS adresi ve keystore kararı bekliyor.
 
 ---
 
@@ -186,7 +195,8 @@ gezildi. Aşağıdakiler gözleme dayanır; kod değiştirilmedi.
 - Okuyucu: sahne sayacı ("Sahne 1 / 4"), önceki/oynat/sonraki, sahne noktaları, "Kendiliğinden çevir", ses hazırlanamazsa "Sesi yeniden hazırla".
 
 ### 8.4 Bulgular ve açık sorular
-1. **Kayıtta onay kutusu doğrulanamadı.** Test kaydında KVKK/18 yaş onay kutusunun işaretli olup olmadığı ekrandan
+1. ~~Kayıtta onay kutusu~~ Mobilde istemci tarafında zorunlu (`RegisterScreen.tsx`, 21 Aralık 2026 incelemesi).
+   **Kayıtta onay kutusu doğrulanamadı.** Test kaydında KVKK/18 yaş onay kutusunun işaretli olup olmadığı ekrandan
    doğrulanamadı, hesap yine de açıldı. Mobilde onay işaretlenmeden gönderimin engellendiği ayrıca denenmeli
    (web'de kutu zorunlu).
 2. **Geliştirmede sahte resim ve ses.** `GEMINI_API_KEY` ve Cloudflare anahtarı yokken sahne resmi düz renkli

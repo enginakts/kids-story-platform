@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../config';
+import { API_BASE_URL, API_NOT_CONFIGURED } from '../config';
 import { clearTokens, loadTokens, saveTokens, type Tokens } from './tokenStore';
 
 /**
@@ -144,6 +144,9 @@ export async function api<T>(
   path: string,
   { method = 'GET', body, auth = true }: Options = {},
 ): Promise<T> {
+  if (API_NOT_CONFIGURED) {
+    throw new ApiError(0, 'Sunucu adresi tanımlanmamış (yayın derlemesi).');
+  }
   const send = async () => {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';

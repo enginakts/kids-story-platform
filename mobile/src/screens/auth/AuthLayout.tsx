@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MoonStar } from 'lucide-react-native';
+import BrandMark from '../../components/BrandMark';
 import Screen from '../../components/Screen';
 import { colors, radius, spacing, type } from '../../theme';
 
@@ -11,9 +11,7 @@ export default function AuthLayout({ title, subtitle, children, footer }: Props)
   return (
     <Screen keyboard contentStyle={styles.content}>
       <View style={styles.brand}>
-        <View style={styles.mark} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <MoonStar size={26} color={colors.onAccent} strokeWidth={2.2} />
-        </View>
+        <BrandMark size={36} />
         <Text style={styles.brandName}>Masal Dünyası</Text>
       </View>
 
@@ -32,14 +30,6 @@ export default function AuthLayout({ title, subtitle, children, footer }: Props)
 const styles = StyleSheet.create({
   content: { paddingTop: spacing.xl },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xl },
-  mark: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   brandName: { ...type.heading, color: colors.ink },
   title: { ...type.display, color: colors.ink },
   subtitle: { ...type.body, color: colors.inkMuted, marginTop: spacing.xs },

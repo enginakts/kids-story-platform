@@ -32,6 +32,11 @@ npm run android
 yarn android
 ```
 
+> Masal Dünyası: `npm run android` önce `adb reverse` ile telefonun/emülatörün `localhost:8080` (backend) ve
+> `localhost:8081` (Metro) adreslerini bilgisayara yönlendirir. Emülatör ya da telefon yeniden başlarsa
+> yönlendirme silinir: `npm run android:reverse` ile yeniden kurun. Kablosuz deneme için `src/config.ts`
+> içindeki `DEV_LAN_URL` değerine bilgisayarın yerel ağ adresini yazın.
+
 ### iOS
 
 New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
