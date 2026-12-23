@@ -1,15 +1,25 @@
-# Deneme APK'sı: GitHub'da Actions > "Android APK" > "Run workflow" ile çalıştırılır.
-# Sunucu adresini (https://...) girin; bitince APK, çalıştırmanın sayfasındaki "Artifacts" bölümünden indirilir.
+# Deneme APK'sı. main'e mobil uygulamayla ilgili her gönderimde kendiliğinden çalışır ve DEFAULT_API_URL'i
+# kullanır; Actions > "Android APK" > "Run workflow" ile başka bir adresle de elle çalıştırılabilir.
+# Bitince APK, çalıştırmanın sayfasındaki "Artifacts" bölümünden indirilir.
 # APK herkese açık hata ayıklama anahtarıyla imzalanır: telefonlara doğrudan kurmak içindir, Play Store'a yüklenemez.
 name: Android APK
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
     inputs:
       api_url:
         description: "Uygulamanın bağlanacağı sunucu adresi (https:// ile başlamalı)"
-        required: true
+        required: false
         type: string
+
+env:
+  # Tünel adresi değişince burayı güncelleyin (ya da elle çalıştırırken adres girin).
+  DEFAULT_API_URL: https://calculators-been-consumers-scuba.trycloudflare.com
 
 permissions:
   contents: read
@@ -42,7 +52,7 @@ jobs:
 
       - name: Sunucu adresini yaz
         env:
-          API_URL: ${{ inputs.api_url }}
+          API_URL: ${{ inputs.api_url || env.DEFAULT_API_URL }}
         run: |
           case "$API_URL" in
             https://*) ;;
