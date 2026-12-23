@@ -2,8 +2,8 @@
 
 ## Play Store için yayın derlemesi
 
-1. **Backend adresi:** `src/config.ts` içindeki `PRODUCTION_URL` alanına üretim adresini yazın
-   (ör. `https://api.ornek.com`). `https://` ile başlamayan bir adresle yayın sürümü açılışta hata verir.
+1. **Backend adresi:** `src/config.ts` içindeki `RELEASE_API_URL` alanına üretim adresini yazın
+   (ör. `https://api.ornek.com`). Boş kalırsa yayın sürümü istek atmaz, "Sunucu adresi tanımlanmamış" hatası verir.
 2. **Yükleme anahtarı (bir kez):** Anahtar dosyasını projenin dışında saklayın ve yedekleyin;
    kaybolursa Play Console'dan yükleme anahtarı sıfırlama istemek gerekir.
 
@@ -64,6 +64,11 @@ npm run android
 # OR using Yarn
 yarn android
 ```
+
+> Masal Dünyası: `npm run android` önce `adb reverse` ile telefonun/emülatörün `localhost:8080` (backend) ve
+> `localhost:8081` (Metro) adreslerini bilgisayara yönlendirir. Emülatör ya da telefon yeniden başlarsa
+> yönlendirme silinir: `npm run android:reverse` ile yeniden kurun. Kablosuz deneme için `src/config.ts`
+> içindeki `DEV_LAN_URL` değerine bilgisayarın yerel ağ adresini yazın.
 
 ### iOS
 

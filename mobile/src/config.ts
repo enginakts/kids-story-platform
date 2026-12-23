@@ -1,31 +1,35 @@
 import { Platform } from 'react-native';
 
 /**
- * Yayındaki backend adresi (HTTPS zorunlu; Android yayın sürümü şifresiz http'ye izin vermez).
- * Play Store derlemesinden önce üretim alan adı buraya yazılmalı, ör. 'https://api.ornek.com'.
+ * Geliştirmede telefon/emülatör backend'e nasıl ulaşır:
+ * - Varsayılan (USB ya da emülatör): `npm run android:reverse` telefonun localhost:8080'ini bilgisayara
+ *   aktarır. Backend'in kurduğu adresler (ödeme dönüşü, KVKK) de localhost:8080 olduğu için telefon
+ *   tarayıcısında da aynen açılır.
+ * - Kablosuz deneme: bilgisayarın yerel ağ adresini yazın (ör. 'http://192.168.1.20:8080').
+ *   Bu durumda backend'in APP_BASE_URL değeri de aynı adres olmalıdır.
  */
-export const PRODUCTION_URL = '';
+const DEV_LAN_URL = '';
 
 /**
- * Geliştirmedeki backend adresi.
- * - Web önizlemesi: göreli adres; webpack `/api` isteklerini localhost:8080'e aktarır.
- * - Android emülatörü: 10.0.2.2 bilgisayarın kendisidir.
- * - Gerçek telefon: bilgisayarın yerel ağ IP'si yazılmalı (ör. http://192.168.1.20:8080).
+ * Yayın derlemesinin konuşacağı sunucu. Yayında şifresiz http kapalıdır; adres https olmalıdır.
+ * Henüz sunucu yok: boşken yayın derlemesi istek atmaz, açık bir hata verir (bkz. client.ts).
  */
-const DEVELOPMENT_URL = Platform.select({
-  web: '',
-  android: 'http://10.0.2.2:8080',
-  default: 'http://localhost:8080',
-});
+const RELEASE_API_URL = '';
 
-if (!__DEV__ && !PRODUCTION_URL.startsWith('https://')) {
-  // Yanlış derleme sessizce boş ekranla yayına çıkmasın: kapalı testte ilk açılışta görülür.
-  throw new Error(
-    'src/config.ts: PRODUCTION_URL https:// ile başlayan üretim adresi olmalı.',
-  );
+function resolveApiBaseUrl(): string {
+  if (Platform.OS === 'web') {
+    return ''; // webpack /api isteklerini localhost:8080'e aktarır
+  }
+  if (!__DEV__) {
+    return RELEASE_API_URL;
+  }
+  return DEV_LAN_URL || 'http://localhost:8080';
 }
 
-export const API_BASE_URL = __DEV__ ? DEVELOPMENT_URL : PRODUCTION_URL;
+export const API_BASE_URL = resolveApiBaseUrl();
+
+/** Yayın derlemesinde sunucu adresi tanımlanmamışsa true. */
+export const API_NOT_CONFIGURED = Platform.OS !== 'web' && API_BASE_URL === '';
 
 /** Web sitesinin adresi (tarayıcıda açılan sayfalar, ör. KVKK aydınlatma metni). */
 export const WEB_BASE_URL = API_BASE_URL || 'http://localhost:8080';
