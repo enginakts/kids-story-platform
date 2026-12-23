@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   name: { ...type.bodyStrong, color: colors.ink },
   badge: {
     ...type.label,
-    color: colors.onAccent,
+    color: colors.ink,
     backgroundColor: colors.accentSoft,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,

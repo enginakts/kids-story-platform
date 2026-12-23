@@ -96,6 +96,22 @@ public class AccountService {
                 });
     }
 
+    /**
+     * Yönetici panelinden parola sıfırlama bağlantısı gönderir. Ebeveynin kendi isteğinden farkı: hesap yoksa,
+     * askıdaysa ya da e-posta gönderilemezse yöneticiye açıkça söylenir.
+     */
+    @Transactional
+    public void sendPasswordResetFor(Long parentId) {
+        Parent parent = parents.findById(parentId).orElseThrow(() -> new com.kidstory.backend.exception.NotFoundException("Ebeveyn bulunamadı"));
+        if (!parent.isActive()) {
+            throw new com.kidstory.backend.exception.ConflictException("Hesap askıda; önce hesabı yeniden açın");
+        }
+        String raw = issue(parent, AccountToken.Type.PASSWORD_RESET, RESET_TTL);
+        email.send(parent.getEmail(), "Masal Dünyası: parola sıfırlama",
+                "Merhaba " + parent.getFirstName() + ",\n\nDestek ekibimiz isteğiniz üzerine parola sıfırlama bağlantısı gönderdi:\n"
+                        + baseUrl + "/reset-password?token=" + raw + "\n\nBağlantı 1 saat geçerlidir. Bu isteği siz yapmadıysanız e-postayı yok sayın.");
+    }
+
     /** Başarılı sıfırlamada mobil oturumlar kapatılır ve giriş kilidi kaldırılır. */
     @Transactional
     public void resetPassword(String raw, String newPassword) {

@@ -16,6 +16,8 @@ import java.io.IOException;
 /**
  * Yönetici bir ebeveyni askıya aldığında açık oturumu bir sonraki istekte kapanır:
  * web oturumu silinip giriş sayfasına yönlendirilir, mobil istek 401 alır.
+ * Yönetici hesapları için de aynısı geçerlidir: askıya alınan ya da rolü değişen yöneticinin oturumu kapanır,
+ * böylece eski yetkiyle işlem yapamaz; yeniden girişte yeni rolüyle devam eder.
  */
 public class SuspendedParentFilter extends OncePerRequestFilter {
 
@@ -28,13 +30,18 @@ public class SuspendedParentFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        Long parentId = parentId(SecurityContextHolder.getContext().getAuthentication());
-        if (parentId != null && !activity.parentActive(parentId)) {
-            SecurityContextHolder.clearContext();
-            HttpSession session = request.getSession(false);
-            if (session != null) {
-                session.invalidate();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof AppUser user && !com.kidstory.backend.entity.Role.PARENT.equals(user.role())) {
+            String current = activity.activeAdminRole(user.id());
+            if (!user.role().equals(current)) {
+                end(request);
+                response.sendRedirect(request.getContextPath() + (current == null ? "/admin/login?suspended" : "/admin/login?roleChanged"));
+                return;
             }
+        }
+        Long parentId = parentId(auth);
+        if (parentId != null && !activity.parentActive(parentId)) {
+            end(request);
             if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
                 response.sendError(HttpStatus.UNAUTHORIZED.value(), "Hesap askıya alındı");
             } else {
@@ -43,6 +50,14 @@ public class SuspendedParentFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    private static void end(HttpServletRequest request) {
+        SecurityContextHolder.clearContext();
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
     }
 
     private static Long parentId(Authentication auth) {

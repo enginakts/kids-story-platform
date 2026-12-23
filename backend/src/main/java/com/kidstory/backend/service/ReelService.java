@@ -73,14 +73,12 @@ public class ReelService {
         return new MediaFile(resource, key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg");
     }
 
-    /** Kişiselleştirilmiş masalın sesi çocuğun adını okuduğu için paylaşılmaz. */
+    /** Kişiselleştirilmiş masalın asıl sesi çocuğun adını okuduğu için paylaşılmaz; onun yerine Keşfet sesi çalınır. */
     @Transactional(readOnly = true)
     public MediaFile audio(Long storyId, int sceneNumber) {
         Map<String, Object> story = published(storyId);
-        if (Boolean.TRUE.equals(story.get("personalized_used"))) {
-            throw new NotFoundException("Ses bulunamadı");
-        }
-        String key = sceneColumn(storyId, sceneNumber, "audio_url");
+        // Kişiselleştirilmiş masalda adı "Minik" okunan Keşfet sesi (V30) çalınır; asıl ses çocuğun adını okur
+        String key = sceneColumn(storyId, sceneNumber, Boolean.TRUE.equals(story.get("personalized_used")) ? "reel_audio_url" : "audio_url");
         Resource resource = storage.load(key).orElseThrow(() -> new NotFoundException("Ses bulunamadı"));
         return new MediaFile(resource, key.endsWith(".wav") ? "audio/wav" : "audio/mpeg");
     }
@@ -102,15 +100,16 @@ public class ReelService {
         String childName = (String) r.get("child_name");
         String name = personalized && childName != null && !childName.isBlank() ? childName.strip() : null;
         List<ReelResponse.Scene> scenes = jdbc.query("""
-                        SELECT scene_number, scene_text, image_url, audio_url, audio_duration_seconds
+                        SELECT scene_number, scene_text, image_url, audio_url, audio_duration_seconds, reel_audio_url, reel_audio_duration_seconds
                         FROM story_scenes WHERE story_id = ? ORDER BY scene_number""",
                 (s, i) -> {
                     int n = s.getInt("scene_number");
-                    boolean audio = !personalized && s.getString("audio_url") != null;
+                    String prefix = personalized ? "reel_" : "";
+                    boolean audio = s.getString(prefix + "audio_url") != null;
                     return new ReelResponse.Scene(n, anonymize(s.getString("scene_text"), name),
                             s.getString("image_url") == null ? null : "/api/v1/reels/" + id + "/scenes/" + n + "/image",
                             audio ? "/api/v1/reels/" + id + "/scenes/" + n + "/audio" : null,
-                            audio ? s.getBigDecimal("audio_duration_seconds") : null);
+                            audio ? s.getBigDecimal(prefix + "audio_duration_seconds") : null);
                 }, id);
         List<Long> sides = jdbc.queryForList("SELECT character_id FROM story_characters WHERE story_id = ? ORDER BY id", Long.class, id);
         String length = java.util.Arrays.stream(com.kidstory.backend.entity.StoryEnums.Length.values())

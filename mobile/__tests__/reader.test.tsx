@@ -304,7 +304,7 @@ describe('okuyucu', () => {
     expect(calls.some(c => c.key === 'POST /42/share')).toBe(true);
     expect(shown()).toContain('Paylaşım onay bekliyor');
     await press('Paylaşımı geri al');
-    await press('Paylaşımı kaldır');
+    await press('Geri al');
     expect(calls.some(c => c.key === 'DELETE /42/share')).toBe(true);
     expect(find("Keşfet'te paylaş")).toBeTruthy();
 
@@ -317,6 +317,37 @@ describe('okuyucu', () => {
       title: 'Ay Işığında Çilek',
     });
     expect(calls.some(c => c.key === 'POST /42/save')).toBe(false);
+  });
+
+  test('üst çubuktaki düğmeyle kaydedilmemiş masal önce kaydedilir, sonra paylaşılır', async () => {
+    let saved = false;
+    let shared = 'NONE';
+    routes['GET /42'] = () =>
+      reply(200, {
+        ...detail,
+        story: { ...story, saved, shareStatus: shared },
+      });
+    routes['POST /42/save'] = () => {
+      saved = true;
+      return reply(200, { ...story, saved: true });
+    };
+    routes['POST /42/share'] = () => {
+      shared = 'PENDING';
+      return reply(200, { ...story, saved: true, shareStatus: shared });
+    };
+    await reader();
+    await press("Masalı Keşfet'te paylaş");
+    expect(shown()).toContain('Masal önce kütüphanenize kaydedilir.');
+    await press('Paylaş');
+    const keys = calls.map(c => c.key);
+    expect(keys.indexOf('POST /42/save')).toBeGreaterThan(-1);
+    expect(keys.indexOf('POST /42/share')).toBeGreaterThan(
+      keys.indexOf('POST /42/save'),
+    );
+    expect(calls.find(c => c.key === 'POST /42/save')?.body).toEqual({
+      title: story.title,
+    });
+    expect(find('Paylaşım onay bekliyor; paylaşımı yönet')).toBeTruthy();
   });
 
   test('masal sonunda aynı kahramanlarla yeni masal sihirbazı açılır', async () => {

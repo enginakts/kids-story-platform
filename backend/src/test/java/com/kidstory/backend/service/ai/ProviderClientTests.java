@@ -38,7 +38,7 @@ class ProviderClientTests {
 
         assertThat(content).isEqualTo("Başlık\n\nMasal metni.");
         assertThat(headers.get().get("Authorization")).isEqualTo("Bearer f-key");
-        assertThat(body.get()).contains("\"model\":\"Trendyol/Trendyol-LLM-8B-T1\"").contains("\"max_tokens\":2048")
+        assertThat(body.get()).contains("\"model\":\"Trendyol/Trendyol-LLM-8B-T1\"").contains("\"max_tokens\":4096")
                 .contains("\"role\":\"system\"").doesNotContain("response_format");
     }
 

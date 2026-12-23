@@ -53,13 +53,31 @@ public class StoryService {
     private final MediaStorage storage;
     private final SaveQuotaService saveQuota;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final CustomStoryGuard customGuard;
+    private final org.springframework.transaction.PlatformTransactionManager transactions;
 
     /** Başlık en fazla bu kadar karakter olabilir (ebeveyn düzenlemesi). */
     static final int MAX_TITLE = 160;
 
-    /** Krediyi harcar, masalı ve metin üretim işini kuyruğa koyar. Üretim arka planda yapılır. */
-    @Transactional
+    /**
+     * Krediyi harcar, masalı ve metin üretim işini kuyruğa koyar. Üretim arka planda yapılır.
+     * Ebeveyn kendi masalını yazdıysa metin önce, işlem dışında sıkı denetimden geçer (yapay zekâ incelemesi sürebilir).
+     */
     public StorySummaryResponse request(Long parentId, StoryRequest r) {
+        if (!parents.findById(parentId).orElseThrow().isEmailVerified()) {
+            throw new EmailNotVerifiedException();
+        }
+        String custom = null;
+        if (r.customStory() != null && !r.customStory().isBlank()) {
+            String childName = r.childId() == null ? null
+                    : children.findByIdAndParentIdAndActiveTrue(r.childId(), parentId).map(ChildProfile::getName).orElse(null);
+            custom = customGuard.check(parentId, r.customStory(), childName);
+        }
+        String reviewed = custom;
+        return new org.springframework.transaction.support.TransactionTemplate(transactions).execute(s -> create(parentId, r, reviewed));
+    }
+
+    private StorySummaryResponse create(Long parentId, StoryRequest r, String customStory) {
         Parent parent = parents.findById(parentId).orElseThrow();
         if (!parent.isEmailVerified()) {
             throw new EmailNotVerifiedException();
@@ -88,6 +106,7 @@ public class StoryService {
         story.setTotalScenes(r.length().scenes());
         story.setTargetDurationMinutes(r.length().minutes());
         story.setPersonalizedUsed(r.includeChild());
+        story.setCustomStory(customStory);
         stories.save(story);
 
         for (CharacterBible side : sides) {
@@ -215,6 +234,7 @@ public class StoryService {
         story.setVisibility(StoryEnums.Visibility.PUBLIC);
         if (story.getModerationStatus() == StoryEnums.ModerationStatus.APPROVED) {
             story.setPublishedAt(java.time.Instant.now()); // daha önce onaylanmış: yeniden incelemeye gerek yok
+            audio.enqueueForReels(story);
         } else {
             story.setModerationStatus(StoryEnums.ModerationStatus.PENDING);
         }

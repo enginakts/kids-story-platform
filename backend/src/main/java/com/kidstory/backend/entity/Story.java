@@ -75,4 +75,8 @@ public class Story extends CreatedEntity {
 
     @Column(name = "storage_expiry_date")
     private Instant storageExpiryDate;
+
+    /** V30: ebeveynin yazdığı masal metni (olay örgüsü); istek anında sıkı denetimden geçmiştir. */
+    @Column(name = "custom_story", columnDefinition = "TEXT")
+    private String customStory;
 }

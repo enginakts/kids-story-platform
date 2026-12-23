@@ -85,6 +85,22 @@ public class BillingService {
         return wallet;
     }
 
+    /**
+     * Yönetici, yanlışlıkla eklenen ya da kötüye kullanılan krediyi geri alır. Bakiye eksiye düşmez:
+     * bakiyeden fazlası istenirse işlem yapılmaz. Cüzdan geçmişine ADMIN_ADJUSTMENT (eksi) olarak yazılır.
+     */
+    @Transactional
+    public CreditWallet removeStoryCredits(Long parentId, int amount, String description) {
+        CreditWallet wallet = wallets.findByParentId(parentId).orElseThrow(() -> new NotFoundException("Cüzdan bulunamadı"));
+        if (amount > wallet.getStoryCreditBalance()) {
+            throw new com.kidstory.backend.exception.FieldValidationException("amount",
+                    "Bakiyede " + wallet.getStoryCreditBalance() + " kredi var; daha fazlası düşülemez");
+        }
+        wallet.setStoryCreditBalance(wallet.getStoryCreditBalance() - amount);
+        record(wallet, null, CreditTransaction.Type.ADMIN_ADJUSTMENT, -amount, 0, description);
+        return wallet;
+    }
+
     /** Ödenen siparişin kredisini yazar. Yalnızca PaymentOrderService, siparişi kilitleyip doğruladıktan sonra çağırır. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void addPurchasedCredits(PaymentOrder order) {

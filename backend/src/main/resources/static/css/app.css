@@ -1772,3 +1772,22 @@ body.story-full:has(.story-stage.is-paged) main.story-page { max-width: none; wi
 .package-price s { color: var(--ink-soft); }
 .package .btn { width: 100%; min-height: 48px; margin-top: var(--space-2); }
 .profile-page > section > h2 { margin-top: var(--space-6); }
+
+/* Yönetim: ebeveyn hesap işlemleri */
+.action-groups { margin-top: var(--space-4); }
+.action-group { display: grid; gap: var(--space-3); padding-top: var(--space-5); margin-top: var(--space-5); border-top: 1px solid var(--line); }
+.action-group:first-child { margin-top: 0; }
+.action-group h3 { margin: 0; font-size: var(--fs-h4, 20px); }
+.action-group .form { display: grid; gap: var(--space-3); }
+.chips-stack { margin: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.nowrap { white-space: nowrap; }
+.manage-row td { padding-top: 0; }
+.manage-row summary { cursor: pointer; font-weight: 800; font-size: var(--fs-small); color: var(--ink-soft); padding: var(--space-2) 0; }
+.manage-forms { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-2) 0 var(--space-3); }
+.manage-forms .inline-form { flex-wrap: wrap; }
+.manage-forms .btn, .data-table td .btn-sm { white-space: nowrap; }
+
+/* Paylaş penceresi: düğme sağdaki son öğe olmadığı için pencere düğme grubunun sağ kenarına hizalanır (dar ekranda taşmaz) */
+.stage-actions { position: relative; }
+.share-pop { position: static; }
+.share-pop > summary.is-shared { background: var(--surface, #fff); }

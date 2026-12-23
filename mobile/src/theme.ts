@@ -1,38 +1,41 @@
 /**
- * Tasarım belirteçleri — tek kaynak. Renkler web sitesinin kimliğinden gelir.
- * Bileşenlerde ham renk, rastgele boşluk ya da yazı boyutu kullanılmaz; buradan alınır.
+ * Tasarım belirteçleri — tek kaynak. Renkler uygulama logosundan gelir (mavi gezegen, sarı halka ve yıldız,
+ * mercan kitap, lacivert yüz). Bileşenlerde ham renk, rastgele boşluk ya da yazı boyutu kullanılmaz; buradan alınır.
  */
 export const colors = {
-  background: '#f2f0e4', // web zemini
+  background: '#f3f6ff', // logonun açık mavisinden zemin
   surface: '#ffffff',
-  surfaceMuted: '#e6e3d4',
-  ink: '#0e0d0d',
-  inkMuted: '#5c584c', // ikincil metin (zemin üzerinde ≥ 6:1)
-  accent: '#f24405',
-  accentPressed: '#e24004',
-  accentSoft: '#ff8c00',
-  onAccent: '#0e0d0d',
+  surfaceMuted: '#e0e7fb', // kitabın açık mavi sayfası
+  ink: '#19214f', // logodaki lacivert (zemin üzerinde 14:1)
+  inkMuted: '#4b5380', // ikincil metin (zemin üzerinde ≥ 6.8:1)
+  accent: '#2d63da', // logonun koyu mavisi: ana düğmeler (beyaz yazı 5.4:1)
+  accentPressed: '#2552b8',
+  accentSoft: '#fdc43c', // yıldız ve halka sarısı (lacivert yazı 9.6:1)
+  accentTint: '#dbe6ff', // gezegen mavisinin açığı: seçili alanlar, rozetler
+  coral: '#ff6f5e', // kitap kenarı: beğeni, sıcak vurgu
+  blush: '#ffd6df', // yanak pembesi
+  onAccent: '#ffffff', // mavi dolgu üzerindeki yazı
   onInk: '#ffffff', // koyu dolgu üzerindeki yazı
-  hairline: '#dcd8c6',
-  border: '#8a8571', // alan ve seçim çerçevesi (beyaz ve zemin üzerinde ≥ 3:1)
+  hairline: '#d6def5',
+  border: '#7d86ad', // alan ve seçim çerçevesi (beyaz ve zemin üzerinde ≥ 3:1)
   danger: '#b42318',
   dangerSoft: '#fdecea',
   success: '#1f7a3d',
   successSoft: '#e7f4ec',
-  shadow: '#0e0d0d',
-  backdrop: 'rgba(14, 13, 13, 0.55)', // pencere arkası
+  shadow: '#19214f',
+  backdrop: 'rgba(25, 33, 79, 0.55)', // pencere arkası
 } as const;
 
 /**
- * Okuyucunun gece modu: karanlık odada göz almayan, sıcak tonlu koyu zemin.
- * Metin zemine göre ≥ 12:1, ikincil metin ≥ 7:1.
+ * Okuyucunun gece modu: logonun lacivertinden, karanlık odada göz almayan koyu zemin.
+ * Metin zemine göre 15:1, ikincil metin 8:1.
  */
 export const night = {
-  background: '#14131a',
-  surface: '#1f1d26',
-  ink: '#ece6d6',
-  inkMuted: '#aaa396',
-  hairline: '#34313d',
+  background: '#121633',
+  surface: '#1c2147',
+  ink: '#e8ecfb',
+  inkMuted: '#a9b0d6',
+  hairline: '#2e3563',
 } as const;
 
 export const spacing = {

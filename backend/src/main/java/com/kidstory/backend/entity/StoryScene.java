@@ -44,6 +44,13 @@ public class StoryScene extends CreatedEntity {
     @Column(name = "audio_duration_seconds", precision = 6, scale = 2)
     private BigDecimal audioDurationSeconds;
 
+    /** V30: Keşfet sesi (kişiselleştirilmiş masalda çocuğun adı yerine "Minik" okunur). */
+    @Column(name = "reel_audio_url", length = 500)
+    private String reelAudioUrl;
+
+    @Column(name = "reel_audio_duration_seconds", precision = 6, scale = 2)
+    private BigDecimal reelAudioDurationSeconds;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "timestamps_json", columnDefinition = "jsonb")
     private String timestampsJson;

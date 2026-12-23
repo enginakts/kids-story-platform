@@ -43,7 +43,7 @@ class PlatformIntegrationTests {
         Integer tables = jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'""", Integer.class);
-        assertThat(tables).isEqualTo(39); // V11: library_images, V14: ai_usage_events, V23: paket ve sipariş tabloları, V24: billing_contacts, V26: story_reports, V27: story_likes
+        assertThat(tables).isEqualTo(40); // V11: library_images, V14: ai_usage_events, V23: paket ve sipariş tabloları, V24: billing_contacts, V26: story_reports, V27: story_likes, V30: custom_story_rejections
         assertThat(jdbc.queryForObject("SELECT count(*) FROM roles", Integer.class)).isEqualTo(3);
     }
 

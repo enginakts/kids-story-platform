@@ -10,7 +10,7 @@ import java.time.Instant;
 @Entity @Table(name = "generation_jobs")
 public class GenerationJob extends CreatedEntity {
 
-    public enum Type { STORY_TEXT, SCENE_IMAGE, SCENE_AUDIO }
+    public enum Type { STORY_TEXT, SCENE_IMAGE, SCENE_AUDIO, REEL_AUDIO } // REEL_AUDIO: Keşfet için adı "Minik" okunan ses (V30)
 
     public enum Status { QUEUED, RUNNING, SUCCEEDED, FAILED }
 

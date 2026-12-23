@@ -20,7 +20,8 @@
                 <table class="data-table">
                     <thead><tr><th>Yönetici</th><th>Rol</th><th>Son giriş</th><th></th></tr></thead>
                     <tbody>
-                    <tr th:each="a : ${admins}" th:classappend="${!a.active} ? 'is-off'">
+                    <th:block th:each="a : ${admins}">
+                    <tr th:classappend="${!a.active} ? 'is-off'">
                         <td><strong th:text="${a.fullName}">Ad</strong><br><small th:text="${a.username} + ' · ' + ${a.email}">kullanıcı</small></td>
                         <td th:text="${a.role == 'ROLE_SUPER_ADMIN'} ? 'Süper yönetici' : 'Yönetici'">Yönetici</td>
                         <td th:text="${a.lastLoginAt} ? ${#temporals.format(a.lastLoginAt, 'dd.MM.yyyy HH:mm')} : '—'">—</td>
@@ -34,6 +35,31 @@
                             </form>
                         </td>
                     </tr>
+                    <tr class="manage-row" th:unless="${a.id == user.id}">
+                        <td colspan="4">
+                            <details>
+                                <summary th:text="${a.username} + ' · rolü ve parolayı yönet'">Rolü ve parolayı yönet</summary>
+                                <div class="manage-forms">
+                                    <form class="inline-form" th:action="@{/admin/admins/{id}/role(id=${a.id})}" method="post">
+                                        <label class="visually-hidden" th:for="'role-' + ${a.id}" th:text="${a.username} + ' rolü'">Rol</label>
+                                        <select th:id="'role-' + ${a.id}" name="role">
+                                            <option value="ROLE_ADMIN" th:selected="${a.role == 'ROLE_ADMIN'}">Yönetici</option>
+                                            <option value="ROLE_SUPER_ADMIN" th:selected="${a.role == 'ROLE_SUPER_ADMIN'}">Süper yönetici</option>
+                                        </select>
+                                        <button class="btn btn-secondary btn-sm" type="submit">Rolü kaydet</button>
+                                    </form>
+                                    <form class="inline-form" th:action="@{/admin/admins/{id}/password(id=${a.id})}" method="post"
+                                          th:attr="data-confirm=${a.username} + ' için yeni parola belirlensin mi?'">
+                                        <label class="visually-hidden" th:for="'pw-' + ${a.id}" th:text="${a.username} + ' için yeni parola'">Yeni parola</label>
+                                        <input th:id="'pw-' + ${a.id}" name="password" type="password" minlength="10" maxlength="72" required
+                                               autocomplete="new-password" placeholder="Yeni parola (en az 10)">
+                                        <button class="btn btn-secondary btn-sm" type="submit">Parolayı yenile</button>
+                                    </form>
+                                </div>
+                            </details>
+                        </td>
+                    </tr>
+                    </th:block>
                     </tbody>
                 </table>
             </div>

@@ -50,7 +50,7 @@ public class StoryAudioService {
 
     /** provider: masala atanmış seslendirme sağlayıcısı (TtsPlanner); null ise yönetimdeki öncelik geçerlidir. */
     public record Prepared(Long jobId, Long sceneId, Long storyId, int sceneNumber, String text, double speed, String provider,
-                           boolean lastAttempt) {
+                           boolean lastAttempt, boolean reel) {
     }
 
     public record Generated(TtsClient.SpeechResult speech, String provider) {
@@ -79,6 +79,32 @@ public class StoryAudioService {
         return created;
     }
 
+    /**
+     * Masal Keşfet'te yayına girince çağrılır (açık bir işlem içinde): her sahnenin Keşfet'te çalınacak sesi hazırlanır.
+     * Kişiselleştirilmiş masalda adı "Minik" okunan ayrı ses (REEL_AUDIO), diğerlerinde eksik asıl ses (SCENE_AUDIO).
+     */
+    public int enqueueForReels(Story story) {
+        List<StoryScene> list = scenes.findByStoryIdOrderBySceneNumberAsc(story.getId());
+        if (!story.isPersonalizedUsed()) {
+            return enqueue(story, list);
+        }
+        Map<Long, GenerationJob.Status> latest = latestJobs(story.getId(), GenerationJob.Type.REEL_AUDIO);
+        int created = 0;
+        for (StoryScene scene : list) {
+            GenerationJob.Status last = latest.get(scene.getId());
+            if (scene.getReelAudioUrl() != null || last == GenerationJob.Status.QUEUED || last == GenerationJob.Status.RUNNING) {
+                continue;
+            }
+            GenerationJob job = new GenerationJob();
+            job.setStory(story);
+            job.setScene(scene);
+            job.setJobType(GenerationJob.Type.REEL_AUDIO);
+            jobs.save(job);
+            created++;
+        }
+        return created;
+    }
+
     /** Ebeveyn isteği: hazırlanamamış (veya hiç istenmemiş) sahne seslerini yeniden kuyruğa koyar. */
     @Transactional
     public int requestAudio(Long parentId, Long storyId) {
@@ -94,8 +120,13 @@ public class StoryAudioService {
         GenerationJob job = jobs.findById(jobId).orElseThrow();
         StoryScene scene = job.getScene();
         Story story = job.getStory();
-        return new Prepared(jobId, scene.getId(), story.getId(), scene.getSceneNumber(), spoken(scene.getVoiceText()),
-                speed(story.getNarrationStyle()), planner.assign(story.getId()), job.getAttemptCount() >= job.getMaxAttempts());
+        boolean reel = job.getJobType() == GenerationJob.Type.REEL_AUDIO;
+        String text = scene.getVoiceText();
+        if (reel && story.getChild() != null) {
+            text = ReelService.anonymize(text, story.getChild().getName()); // çocuğun adı Keşfet sesinde okunmaz
+        }
+        return new Prepared(jobId, scene.getId(), story.getId(), scene.getSceneNumber(), spoken(text),
+                speed(story.getNarrationStyle()), planner.assign(story.getId()), job.getAttemptCount() >= job.getMaxAttempts(), reel);
     }
 
     /** İşlem dışında: sağlayıcı çağrısı. Hata fırlatırsa iş yeniden denenir. */
@@ -119,9 +150,22 @@ public class StoryAudioService {
         StoryScene scene = scenes.findById(prepared.sceneId()).orElseThrow();
         String extension = "audio/wav".equals(generated.speech().mimeType()) ? ".wav" : ".mp3";
         // Rastgele ek: ses yenilenince tarayıcı önbelleğindeki eski dosya kullanılmaz.
-        String key = "stories/" + prepared.storyId() + "/scene-" + prepared.sceneNumber() + "-"
+        String key = "stories/" + prepared.storyId() + (prepared.reel() ? "/reel-scene-" : "/scene-") + prepared.sceneNumber() + "-"
                 + UUID.randomUUID().toString().substring(0, 8) + extension;
         storage.store(key, generated.speech().audio());
+        if (prepared.reel()) {
+            String previous = scene.getReelAudioUrl();
+            scene.setReelAudioUrl(key);
+            scene.setReelAudioDurationSeconds(generated.speech().durationSeconds());
+            if (previous != null) {
+                storage.delete(previous);
+            }
+            job.setStatus(GenerationJob.Status.SUCCEEDED);
+            job.setProviderName(generated.provider());
+            job.setFinishedAt(Instant.now());
+            job.setLastError(null);
+            return;
+        }
         String old = scene.getAudioUrl();
         scene.setAudioUrl(key);
         scene.setAudioDurationSeconds(generated.speech().durationSeconds());
@@ -163,8 +207,12 @@ public class StoryAudioService {
     }
 
     private Map<Long, GenerationJob.Status> latestAudioJobs(Long storyId) {
+        return latestJobs(storyId, GenerationJob.Type.SCENE_AUDIO);
+    }
+
+    private Map<Long, GenerationJob.Status> latestJobs(Long storyId, GenerationJob.Type type) {
         Map<Long, GenerationJob.Status> latest = new HashMap<>();
-        for (GenerationJob job : jobs.findByStoryIdAndJobTypeOrderByIdAsc(storyId, GenerationJob.Type.SCENE_AUDIO)) {
+        for (GenerationJob job : jobs.findByStoryIdAndJobTypeOrderByIdAsc(storyId, type)) {
             if (job.getScene() != null) {
                 latest.put(job.getScene().getId(), job.getStatus());
             }

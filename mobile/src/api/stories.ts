@@ -89,9 +89,12 @@ export type StoryInput = {
   narrationStyle: string;
   length: string;
   includeChild: boolean;
+  /** Ebeveynin kendi masalı (isteğe bağlı); sunucu sıkı denetimden geçirir. */
+  customStory?: string;
 };
 
 export const MAX_SIDE_CHARACTERS = 2;
+export const CUSTOM_STORY_MAX = 2000;
 
 export const listCharacters = () => api<Character[]>('/api/v1/characters');
 export const listLocations = () => api<Location[]>('/api/v1/locations');

@@ -118,6 +118,21 @@
             </div>
         </fieldset>
 
+        <!-- V30: ebeveynin kendi masalı. Gönderilince sıkı denetimden geçer (kara liste + yapay zekâ incelemesi). -->
+        <fieldset class="card step">
+            <legend><span class="step-number" aria-hidden="true">5</span>Kendi masalınız <span class="hint" style="display:inline">(isteğe bağlı)</span></legend>
+            <div class="field">
+                <label for="customStory">Masalınızı ya da masal fikrinizi yazın</label>
+                <textarea id="customStory" th:field="*{customStory}" maxlength="2000" rows="6"
+                          aria-describedby="customStory-hint"
+                          placeholder="Örnek: Pamuk ormanda kaybolmuş bir yavru kuşa yuvasını bulmasında yardım eder. Yolda Leo ile tanışırlar..."></textarea>
+                <p class="hint" id="customStory-hint">Masal, yazdığınız olaylara göre ve seçtiğiniz kahramanlarla, klasik masal üslubunda anlatılır. En fazla 2000 karakter.
+                    Metniniz gönderilmeden önce sıkı biçimde incelenir: şiddet, korku, kırıcı ifade, tehlikeli davranış ya da kişisel bilgi içeren metinler kabul edilmez.
+                    Çocuğunuzun adını yazmayın; bunun için yukarıdaki "Çocuğum da masalda yer alsın" seçeneğini kullanın.</p>
+                <p th:replace="~{fragments/forms :: error('customStory')}"></p>
+            </div>
+        </fieldset>
+
         <div class="wizard-submit">
             <button class="btn btn-primary" type="submit" th:disabled="${!emailVerified or (wallet != null and wallet.storyCreditBalance < 1)}">
                 <svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg>Masalı oluştur (1 kredi)</button>

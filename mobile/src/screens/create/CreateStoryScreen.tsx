@@ -35,6 +35,7 @@ import {
   type Choice,
   type Location,
   type StoryOptions,
+  CUSTOM_STORY_MAX,
 } from '../../api/stories';
 import Button from '../../components/Button';
 import Checkbox from '../../components/Checkbox';
@@ -50,6 +51,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import { colors, radius, spacing, touch, type } from '../../theme';
 import AccountGate, { isBlocked } from './AccountGate';
 import StepIn from './StepIn';
+import TextField from '../../components/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateStory'>;
 
@@ -69,6 +71,7 @@ type Draft = {
   theme: string;
   narrationStyle: string;
   length: string;
+  customStory: string;
 };
 
 /** Web sihirbazıyla aynı ön seçimler. */
@@ -81,6 +84,7 @@ const INITIAL: Draft = {
   theme: 'SHARING',
   narrationStyle: 'WARM',
   length: 'MEDIUM',
+  customStory: '',
 };
 
 /** Adımların sırası. field: sunucudaki alan adı; alan hatası gelirse o adıma dönülür. */
@@ -126,6 +130,13 @@ const STEPS = [
     name: 'Uzunluk',
     title: 'Ne kadar uzun olsun?',
     subtitle: undefined,
+  },
+  {
+    field: 'customStory',
+    name: 'Kendi masalınız',
+    title: 'Kendi masalınızı yazmak ister misiniz?',
+    subtitle:
+      'İsteğe bağlı. Boş bırakırsanız masal seçimlerinize göre yazılır.',
   },
 ] as const;
 const SUMMARY = STEPS.length;
@@ -199,6 +210,7 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
           length: valid(options.lengths, recipe.length)
             ? (recipe.length as string)
             : INITIAL.length,
+          customStory: '',
         };
         setDraft(next);
         const gap =
@@ -301,6 +313,7 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
         childId,
         primaryCharacterId,
         locationId,
+        customStory: draft.customStory.trim() || undefined,
       });
       navigation.replace('StoryProgress', { storyId: story.id });
     } catch (e) {
@@ -487,6 +500,26 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
     choices('Tema', data.options.themes, 'theme'),
     choices('Anlatım', data.options.narrationStyles, 'narrationStyle'),
     choices('Uzunluk', data.options.lengths, 'length'),
+    <View key="custom" style={styles.section}>
+      <TextField
+        label="Masalınız ya da masal fikriniz"
+        value={draft.customStory}
+        onChangeText={customStory => patch({ customStory })}
+        multiline
+        maxLength={CUSTOM_STORY_MAX}
+        textAlignVertical="top"
+        style={styles.customInput}
+        placeholder="Örnek: Pamuk, yuvasını kaybeden bir yavru kuşa yardım eder. Yolda Leo ile tanışırlar…"
+        hint={`${draft.customStory.length} / ${CUSTOM_STORY_MAX} karakter`}
+      />
+      <Text style={styles.note}>
+        Masal, yazdığınız olaylara göre, seçtiğiniz kahramanlarla ve klasik
+        masal üslubunda anlatılır. Metniniz gönderilmeden önce sıkı biçimde
+        incelenir: şiddet, korku, kırıcı ifade, tehlikeli davranış ya da kişisel
+        bilgi içeren metinler kabul edilmez. Çocuğunuzun adını yazmayın; bunun
+        için ilk adımdaki "Çocuğum da masalda yer alsın" seçeneğini kullanın.
+      </Text>
+    </View>,
   ];
 
   const summary = [
@@ -499,6 +532,11 @@ export default function CreateStoryScreen({ navigation, route }: Props) {
     labelOf(data.options.themes, draft.theme),
     labelOf(data.options.narrationStyles, draft.narrationStyle),
     labelOf(data.options.lengths, draft.length),
+    draft.customStory.trim()
+      ? draft.customStory.trim().length > 60
+        ? `${draft.customStory.trim().slice(0, 60)}…`
+        : draft.customStory.trim()
+      : 'Yok',
   ];
 
   const onSummary = step === SUMMARY;
@@ -655,6 +693,7 @@ function TopBar({ step, onBack, onClose, disabled = false }: TopBarProps) {
 const styles = StyleSheet.create({
   loading: { marginTop: spacing.xxl },
   section: { gap: spacing.md },
+  customInput: { minHeight: 180, paddingTop: spacing.sm },
   top: { gap: spacing.xs, marginBottom: spacing.lg },
   topRow: {
     flexDirection: 'row',

@@ -47,7 +47,10 @@ module.exports = {
     ],
   },
   plugins: [
-    new HtmlWebpackPlugin({ template: path.join(root, 'web/index.html') }),
+    new HtmlWebpackPlugin({
+      template: path.join(root, 'web/index.html'),
+      favicon: path.join(root, 'web/favicon.png'),
+    }),
     new webpack.DefinePlugin({ __DEV__: JSON.stringify(true), 'process.env.NODE_ENV': JSON.stringify('development') }),
   ],
   // react-native-svg eski react-native-web sürümleri için bir yedek paketi try içinde arar; zararsız.

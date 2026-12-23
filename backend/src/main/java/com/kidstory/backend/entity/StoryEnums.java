@@ -12,7 +12,7 @@ public final class StoryEnums {
 
     /** Masal uzunluğu: sahne sayısını ve hedef süreyi belirler. */
     public enum Length {
-        SHORT(4, 3), MEDIUM(5, 4), LONG(6, 5); // sahne sayısı aynı; sahneler uzadığı için okuma süresi 3-5 dk
+        SHORT(4, 6), MEDIUM(5, 7), LONG(6, 9); // V29: klasik masal uzunluğunda sahneler; sesli okuma 6-9 dk
 
         private final int scenes;
         private final int minutes;

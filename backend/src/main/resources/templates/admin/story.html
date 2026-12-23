@@ -25,6 +25,11 @@
 
     <div class="split">
         <section aria-labelledby="scenes-title">
+            <div th:if="${customStory}" class="custom-story">
+                <h2 id="custom-title">Ebeveynin yazdığı masal</h2>
+                <p class="hint">Bu metin gönderilirken sözlük ve yapay zekâ incelemesinden geçti; masal bu olay örgüsüyle yazıldı.</p>
+                <blockquote th:text="${customStory}" style="white-space:pre-line">metin</blockquote>
+            </div>
             <h2 id="scenes-title">Sahneler</h2>
             <p class="empty-line" th:if="${#lists.isEmpty(scenes)}">Bu masalın henüz sahnesi yok.</p>
             <ol class="scene-list" data-stagger>

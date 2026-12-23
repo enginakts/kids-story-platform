@@ -53,8 +53,8 @@ public class StoryGenerationWorker {
         List<Map<String, Object>> claimed = tx.execute(s -> jdbc.queryForList("""
                 UPDATE generation_jobs SET status = 'RUNNING', started_at = now(), attempt_count = attempt_count + 1
                 WHERE id = (SELECT id FROM generation_jobs
-                            WHERE status = 'QUEUED' AND run_after <= now() AND job_type IN ('STORY_TEXT', 'SCENE_IMAGE', 'SCENE_AUDIO')
-                            ORDER BY CASE job_type WHEN 'STORY_TEXT' THEN 0 WHEN 'SCENE_IMAGE' THEN 1 ELSE 2 END, run_after, id
+                            WHERE status = 'QUEUED' AND run_after <= now() AND job_type IN ('STORY_TEXT', 'SCENE_IMAGE', 'SCENE_AUDIO', 'REEL_AUDIO')
+                            ORDER BY CASE job_type WHEN 'STORY_TEXT' THEN 0 WHEN 'SCENE_IMAGE' THEN 1 WHEN 'SCENE_AUDIO' THEN 2 ELSE 3 END, run_after, id
                             LIMIT 1 FOR UPDATE SKIP LOCKED)
                 RETURNING id, job_type, story_id"""));
         if (claimed == null || claimed.isEmpty()) {

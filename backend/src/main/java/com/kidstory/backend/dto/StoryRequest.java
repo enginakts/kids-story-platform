@@ -15,5 +15,7 @@ public record StoryRequest(
         @NotNull(message = "Lütfen bir tema seçin") StoryEnums.Theme theme,
         @NotNull(message = "Lütfen bir anlatım biçimi seçin") StoryEnums.NarrationStyle narrationStyle,
         @NotNull(message = "Lütfen masal uzunluğunu seçin") StoryEnums.Length length,
-        boolean includeChild) {
+        boolean includeChild,
+        /** V30: ebeveynin kendi yazdığı masal (isteğe bağlı). Sıkı denetimden geçer (CustomStoryGuard). */
+        @Size(max = 4000, message = "Masalınız en fazla 2000 karakter olabilir") String customStory) {
 }

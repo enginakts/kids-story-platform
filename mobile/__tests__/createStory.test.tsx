@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import ReactTestRenderer, {
   act,
   type ReactTestRenderer as Renderer,
@@ -107,7 +107,7 @@ async function toSummary() {
   await press('Fikri, Tavşan');
   await press('Devam');
   await press('Çiçekli Orman, Orman');
-  for (let i = 0; i < 4; i++) await press('Devam');
+  for (let i = 0; i < 5; i++) await press('Devam');
 }
 
 beforeEach(() => jest.clearAllMocks());
@@ -181,6 +181,31 @@ test('sunucunun alan hatası ilgili adımda gösterilir', async () => {
   await press('Masalı oluştur (1 kredi)');
   expect(shown()).toContain('Masal nerede geçsin?');
   expect(shown()).toContain('Mekân bulunamadı');
+});
+
+test('kendi masalı gönderilir; denetime takılırsa o adımda gösterilir', async () => {
+  serve(base, () =>
+    reply(400, {
+      detail: 'Geçersiz',
+      errors: { customStory: '"kavga" ifadesi çocuk masalı için uygun değil.' },
+    }),
+  );
+  await wizard();
+  await toSummary();
+  await press('Önceki adım');
+  expect(shown()).toContain('Kendi masalınızı yazmak ister misiniz?');
+  await act(async () =>
+    tree.root
+      .findByType(TextInput)
+      .props.onChangeText('Pamuk yavru kuşa yuvasını bulmasında yardım eder.'),
+  );
+  await press('Devam');
+  await press('Masalı oluştur (1 kredi)');
+  expect(posts[0]).toMatchObject({
+    customStory: 'Pamuk yavru kuşa yuvasını bulmasında yardım eder.',
+  });
+  expect(shown()).toContain('Kendi masalınızı yazmak ister misiniz?');
+  expect(shown()).toContain('"kavga" ifadesi çocuk masalı için uygun değil.');
 });
 
 test.each([

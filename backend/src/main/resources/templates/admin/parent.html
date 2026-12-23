@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${p.name} + ' · Yönetim')}"></head>
+<body>
+<svg th:replace="~{fragments/layout :: icons}"></svg>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<div th:replace="~{fragments/admin :: adminNav('parents')}"></div>
+<main id="main">
+    <div th:replace="~{fragments/admin :: messages}"></div>
+    <header class="page-head">
+        <div>
+            <h1 class="page-title" th:text="${p.name}">Ad Soyad</h1>
+            <p class="page-lead" th:text="${p.email}">e-posta</p>
+            <ul class="chips">
+                <li class="chip status-completed" th:if="${p.verified}">E-posta doğrulanmış</li>
+                <li class="chip status-pending" th:unless="${p.verified}">E-posta doğrulanmamış</li>
+                <li class="chip status-failed" th:unless="${p.active}">Askıda</li>
+                <li class="chip status-failed" th:if="${p.loginLocked}">Giriş geçici olarak kilitli</li>
+                <li class="chip" th:text="'Kayıt: ' + ${#temporals.format(p.createdAt, 'dd.MM.yyyy')}">Kayıt</li>
+                <li class="chip" th:text="'Son giriş: ' + (${p.lastLoginAt} ? ${#temporals.format(p.lastLoginAt, 'dd.MM.yyyy HH:mm')} : 'hiç')">Son giriş</li>
+            </ul>
+        </div>
+        <div class="page-head-side"><a class="btn btn-ghost-light" th:href="@{/admin/parents}">Tüm ebeveynler</a></div>
+    </header>
+
+    <section aria-labelledby="kpi-title">
+        <h2 id="kpi-title" class="visually-hidden">Hesap özeti</h2>
+        <ul class="kpi-board">
+            <li class="kpi kpi-lead"><strong th:text="${p.storyCredits}">0</strong><span>masal kredisi</span>
+                <small th:if="${p.creditDebt > 0}" th:text="${p.creditDebt} + ' kredi borç (ödeme iadesi)'">borç</small></li>
+            <li class="kpi"><strong th:text="${#lists.size(children)}">0</strong><span>çocuk profili</span></li>
+            <li class="kpi"><strong th:text="${#lists.size(stories)}">0</strong><span>masal (son 20)</span></li>
+            <li class="kpi"><strong th:text="${p.openSessions}">0</strong><span>açık mobil oturum</span></li>
+        </ul>
+    </section>
+
+    <div class="split section">
+        <section class="panel-ink" aria-labelledby="account-title">
+            <h2 id="account-title">Hesap işlemleri</h2>
+            <p class="hint">Her işlem, kimin ne zaman yaptığıyla birlikte işlem geçmişine yazılır.</p>
+
+            <div class="action-groups">
+                <div class="action-group" th:unless="${p.verified}">
+                    <h3>E-posta doğrulama</h3>
+                    <p class="hint">Doğrulanmamış ebeveyn masal oluşturamaz. Bağlantı ulaşmadıysa yeniden gönderin; kimliğini başka yoldan
+                        teyit ettiyseniz elle doğrulayın.</p>
+                    <div class="btn-row">
+                        <form th:action="@{/admin/parents/{id}/resend-verification(id=${p.id})}" method="post">
+                            <button class="btn btn-secondary btn-sm" type="submit">Doğrulama bağlantısını yeniden gönder</button>
+                        </form>
+                        <form th:action="@{/admin/parents/{id}/verify-email(id=${p.id})}" method="post"
+                              th:attr="data-confirm=${p.email} + ' adresini doğrulanmış sayalım mı?'">
+                            <button class="btn btn-primary btn-sm" type="submit">E-postayı elle doğrula</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="action-group">
+                    <h3>Giriş ve oturum</h3>
+                    <p class="hint">Yönetici parolayı göremez ve belirleyemez; ebeveyne sıfırlama bağlantısı gider.</p>
+                    <div class="btn-row">
+                        <form th:action="@{/admin/parents/{id}/password-reset(id=${p.id})}" method="post">
+                            <button class="btn btn-secondary btn-sm" type="submit" th:disabled="${!p.active}">Parola sıfırlama bağlantısı gönder</button>
+                        </form>
+                        <form th:if="${p.loginLocked}" th:action="@{/admin/parents/{id}/unlock(id=${p.id})}" method="post">
+                            <button class="btn btn-secondary btn-sm" type="submit">Giriş kilidini kaldır</button>
+                        </form>
+                        <form th:action="@{/admin/parents/{id}/sign-out(id=${p.id})}" method="post"
+                              th:attr="data-confirm='Bu ebeveynin bütün mobil oturumları kapatılsın mı?'">
+                            <button class="btn btn-secondary btn-sm" type="submit" th:disabled="${p.openSessions == 0}">Mobil oturumları kapat</button>
+                        </form>
+                        <form th:action="@{/admin/parents/{id}/active(id=${p.id})}" method="post"
+                              th:attr="data-confirm=${p.active} ? ${p.email} + ' hesabını askıya almak istediğinize emin misiniz?' : null">
+                            <input type="hidden" name="active" th:value="${!p.active}">
+                            <input type="hidden" name="from" value="detail">
+                            <button class="btn btn-sm" th:classappend="${p.active} ? 'btn-danger' : 'btn-secondary'" type="submit"
+                                    th:text="${p.active} ? 'Askıya al' : 'Yeniden aç'">Askıya al</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="action-group">
+                    <h3>Masal kredisi</h3>
+                    <div class="btn-row">
+                        <form class="inline-form" th:action="@{/admin/parents/{id}/credits(id=${p.id})}" method="post">
+                            <label class="visually-hidden" for="add-amount">Eklenecek kredi</label>
+                            <input id="add-amount" name="amount" type="number" min="1" th:max="${maxCredits}" value="3" required>
+                            <input type="hidden" name="from" value="detail">
+                            <button class="btn btn-secondary btn-sm" type="submit">Kredi ekle</button>
+                        </form>
+                    </div>
+                    <form class="form" th:action="@{/admin/parents/{id}/credits/remove(id=${p.id})}" method="post">
+                        <div class="form-row">
+                            <div class="field">
+                                <label for="remove-amount">Düşülecek kredi</label>
+                                <input id="remove-amount" name="amount" type="number" min="1" th:max="${p.storyCredits < maxCredits ? p.storyCredits : maxCredits}"
+                                       value="1" required th:disabled="${p.storyCredits == 0}">
+                            </div>
+                            <div class="field">
+                                <label for="remove-reason">Gerekçe</label>
+                                <input id="remove-reason" name="reason" maxlength="200" required placeholder="Örn. yanlışlıkla eklendi"
+                                       th:disabled="${p.storyCredits == 0}">
+                            </div>
+                        </div>
+                        <button class="btn btn-ghost-light btn-sm" type="submit" th:disabled="${p.storyCredits == 0}">Kredi düş</button>
+                    </form>
+                </div>
+
+                <div class="action-group" th:if="${superAdmin}">
+                    <h3>Hesabı kalıcı olarak sil</h3>
+                    <p class="hint">Ebeveynin kendi silme isteğiyle aynı şekilde çalışır: çocuk profilleri, masallar, karakterler ve dosyalar silinir;
+                        Keşfet'te yayındaki masallar çocuğun adı "Minik" yapılarak kalır. <strong>Geri alınamaz.</strong></p>
+                    <form class="form" th:action="@{/admin/parents/{id}/delete(id=${p.id})}" method="post"
+                          th:attr="data-confirm=${p.email} + ' hesabı ve bütün verileri kalıcı olarak silinecek. Emin misiniz?'">
+                        <div class="field">
+                            <label for="confirm-email">Onay için hesabın e-posta adresini yazın</label>
+                            <input id="confirm-email" name="confirmEmail" type="email" autocomplete="off" required th:placeholder="${p.email}">
+                        </div>
+                        <button class="btn btn-danger btn-sm" type="submit">Hesabı kalıcı olarak sil</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <section aria-labelledby="family-title">
+            <h2 id="family-title">Çocuklar</h2>
+            <p class="empty-line" th:if="${#lists.isEmpty(children)}">Çocuk profili yok.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(children)}">
+                <table class="data-table">
+                    <thead><tr><th>Ad</th><th class="num">Yaş</th><th class="num">Masal</th><th>Durum</th></tr></thead>
+                    <tbody>
+                    <tr th:each="c : ${children}" th:classappend="${!c.active} ? 'is-off'">
+                        <td th:text="${c.name}">Ad</td>
+                        <td class="num" th:text="${c.age}">5</td>
+                        <td class="num" th:text="${c.stories}">0</td>
+                        <td th:text="${c.active} ? 'Etkin' : 'Kaldırıldı'">Etkin</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2 class="section" id="stories-title">Son masallar</h2>
+            <p class="empty-line" th:if="${#lists.isEmpty(stories)}">Masal yok.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(stories)}">
+                <table class="data-table">
+                    <thead><tr><th>Masal</th><th>Durum</th><th>Tarih</th></tr></thead>
+                    <tbody>
+                    <tr th:each="s : ${stories}">
+                        <td><a th:href="@{/admin/stories/{id}(id=${s.id})}" th:text="${s.title} ?: 'Başlıksız'">Masal</a>
+                            <br><small class="muted" th:text="${s.childName} ?: '—'">çocuk</small>
+                            <span class="muted" th:if="${s.published}"> · Keşfet'te</span></td>
+                        <td><ul class="chips chips-stack"><li><span th:replace="~{admin/labels :: status(${s.status})}"></span></li>
+                            <li><span th:replace="~{admin/labels :: moderation(${s.moderation})}"></span></li></ul></td>
+                        <td class="nowrap" th:text="${#temporals.format(s.createdAt, 'dd.MM.yyyy')}">tarih</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <section class="section" aria-labelledby="credit-title">
+        <h2 id="credit-title">Kredi hareketleri</h2>
+        <p class="empty-line" th:if="${#lists.isEmpty(credits)}">Hareket yok.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(credits)}">
+            <table class="data-table">
+                <thead><tr><th>Zaman</th><th>Tür</th><th class="num">Kredi</th><th>Açıklama</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${credits}">
+                    <td th:text="${#temporals.format(c.at, 'dd.MM.yyyy HH:mm')}">zaman</td>
+                    <td><span th:replace="~{admin/labels :: credit(${c.type})}"></span></td>
+                    <td class="num" th:text="${c.amount > 0} ? '+' + ${c.amount} : ${c.amount}">+1</td>
+                    <td th:text="${c.description} ?: '—'">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="rejected-title">
+        <h2 id="rejected-title">Reddedilen kendi masalı denemeleri</h2>
+        <p class="hint">Metnin kendisi saklanmaz, yalnızca nedeni. Son 24 saatte 5 ret olunca ebeveyn bir süre kendi masalını yazamaz.</p>
+        <p class="empty-line" th:if="${#lists.isEmpty(rejections)}">Reddedilen deneme yok.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rejections)}">
+            <table class="data-table">
+                <thead><tr><th>Zaman</th><th>Kategori</th><th>Neden</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${rejections}">
+                    <td th:text="${#temporals.format(r.at, 'dd.MM.yyyy HH:mm')}">zaman</td>
+                    <td th:text="${r.category}">SIDDET</td>
+                    <td th:text="${r.reason}">neden</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="audit-title">
+        <h2 id="audit-title">Bu hesaptaki yönetici işlemleri</h2>
+        <p class="empty-line" th:if="${#lists.isEmpty(audits)}">Henüz kayıt yok.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(audits)}">
+            <table class="data-table">
+                <thead><tr><th>Zaman</th><th>Yönetici</th><th>İşlem</th><th>Ayrıntı</th></tr></thead>
+                <tbody>
+                <tr th:each="l : ${audits}">
+                    <td th:text="${#temporals.format(l.at, 'dd.MM.yyyy HH:mm')}">zaman</td>
+                    <td th:text="${l.admin}">admin</td>
+                    <td><span th:replace="~{admin/labels :: action(${l.action})}"></span></td>
+                    <td th:text="${l.details} ?: '—'">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:replace="~{app/confirm :: script}"></script>
+</body>
+</html>

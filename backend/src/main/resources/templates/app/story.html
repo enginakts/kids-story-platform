@@ -77,6 +77,26 @@
                             </form>
                         </div>
                     </details>
+                    <!-- Keşfet'te paylaş: yönetici onayından sonra mobil uygulamanın Keşfet akışında görünür. Kaydedilmemiş masal önce kaydedilir. -->
+                    <details class="save-pop share-pop" th:if="${s.status == 'COMPLETED' and s.shareStatus != 'REJECTED'}">
+                        <summary class="btn btn-secondary btn-sm" th:classappend="${s.shareStatus != 'NONE'} ? 'is-shared'"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg><span th:text="${s.shareStatus == 'PUBLISHED'} ? 'Keşfet\'te' : (${s.shareStatus == 'PENDING'} ? 'Onay bekliyor' : 'Paylaş')">Paylaş</span></summary>
+                        <div class="save-pop-body" role="group" aria-labelledby="share-title">
+                            <th:block th:if="${s.shareStatus == 'NONE'}">
+                                <h2 id="share-title">Keşfet'te paylaş</h2>
+                                <p><th:block th:unless="${s.saved}">Masal önce masallarınız arasına kaydedilir. </th:block>Ekibimiz onayladıktan sonra masal, mobil uygulamanın Keşfet akışında diğer ailelere görünür. Sizin adınız gösterilmez; çocuğunuzun adı masalda "Minik" olarak yazılır ve adını okuyan seslendirme paylaşılmaz. Paylaşımı istediğiniz zaman kaldırabilirsiniz.</p>
+                                <form class="btn-row" th:action="@{/app/stories/{id}/share(id=${s.id})}" method="post">
+                                    <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Paylaş</button>
+                                </form>
+                            </th:block>
+                            <th:block th:unless="${s.shareStatus == 'NONE'}">
+                                <h2 id="share-title" th:text="${s.shareStatus == 'PUBLISHED'} ? 'Bu masal Keşfet\'te yayında' : 'Paylaşım onay bekliyor'">Paylaşım</h2>
+                                <p th:text="${s.shareStatus == 'PUBLISHED'} ? 'Diğer aileler bu masalı Keşfet\'te okuyabiliyor. Paylaşımı kaldırırsanız masal Keşfet\'ten hemen kalkar ve beğenileri silinir; masallarınız arasında kalır.' : 'Ekibimiz onayladığında masal Keşfet\'te diğer ailelere görünecek. İsterseniz paylaşım isteğini geri alabilirsiniz.'">Açıklama</p>
+                                <form class="btn-row" th:action="@{/app/stories/{id}/unshare(id=${s.id})}" method="post">
+                                    <button class="btn btn-secondary" type="submit" th:text="${s.shareStatus == 'PUBLISHED'} ? 'Paylaşımı kaldır' : 'Paylaşım isteğini geri al'">Geri al</button>
+                                </form>
+                            </th:block>
+                        </div>
+                    </details>
                     <!-- Kaydedildi: yalnızca simge; üzerine gelince, odaklanınca ya da dokununca açıklama açılır (reader.js) -->
                     <button class="saved-info" type="button" th:if="${s.saved}" aria-describedby="saved-tip" aria-expanded="false" data-info>
                         <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="visually-hidden">Kaydedildi</span>

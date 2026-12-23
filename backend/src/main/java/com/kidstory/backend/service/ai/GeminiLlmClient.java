@@ -81,7 +81,7 @@ public class GeminiLlmClient implements LlmClient {
         body.put("model", config.getActiveModelName());
         body.put("system_instruction", request.systemPrompt());
         body.put("input", request.userPrompt());
-        body.put("generation_config", Map.of("thinking_level", "low", "max_output_tokens", 4096));
+        body.put("generation_config", Map.of("thinking_level", "low", "max_output_tokens", 8192));
         if (request.schema() != null) {
             body.put("response_format", Map.of("type", "text", "mime_type", "application/json", "schema", request.schema()));
         }

@@ -181,7 +181,17 @@ public class ProfileService {
         if (!passwordMatches(parentId, password)) {
             throw new FieldValidationException("password", "Parola yanlış");
         }
-        String email = jdbc.queryForObject("SELECT email FROM parents WHERE id = ?", String.class, parentId);
+        purge(parentId);
+    }
+
+    /**
+     * Hesabı ve verilerini kalıcı olarak siler; onay denetimi yapmaz. Ebeveynin kendi silme isteği (deleteAccount)
+     * ve yönetim panelindeki süper yönetici silmesi bunu çağırır. Çağıranın işlemi (transaction) içinde çalışır.
+     */
+    @Transactional
+    public void purge(Long parentId) {
+        String email = jdbc.query("SELECT email FROM parents WHERE id = ?", (r, i) -> r.getString(1), parentId)
+                .stream().findFirst().orElseThrow(() -> new NotFoundException("Hesap bulunamadı"));
 
         // Silinecek dosya klasörleri: yayımlanmamış masallar (sahne görselleri, sesler, kapak),
         // ebeveynin karakterlerinin portreleri ve resimleri. Yayımlanmış masalların klasörü kalır (yalnızca sesleri silinir).

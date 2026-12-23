@@ -21,9 +21,9 @@ import java.util.stream.Stream;
  */
 public final class StoryPromptBuilder {
 
-    /** V12: sahne başına 3-5 cümle, giriş-gelişme-sonuç ve son cümlede ders (sahne sayısı ve görsel sayısı değişmez). */
-    public static final String TEXT_TEMPLATE = "story.text.v6"; // V18: v5 (3 başlık adayı) + yalnızca Türkçe
-    public static final String SCENE_TEMPLATE = "story.scenes.v3"; // V18: v2 + sahne metni çevrilmez
+    /** V29: klasik masal üslubu (tekerleme, yolculuk, üçleme, kapanış tekerlemesi), sahne başına 8-12 cümle; sahne ve görsel sayısı değişmez. */
+    public static final String TEXT_TEMPLATE = "story.text.v8"; // V30: v7 + ebeveynin kendi masalı (ayraç içinde)
+    public static final String SCENE_TEMPLATE = "story.scenes.v4"; // V29: v3 + sahne başına 8-12 cümle
     public static final String STYLE = "soft watercolor, whimsical children's book illustration, gentle pastel colors, clean lighting, no text";
     private static final List<String> PLACEHOLDERS = List.of("Kiko", "Lumo", "Pofi", "Tuti");
 
@@ -57,7 +57,8 @@ public final class StoryPromptBuilder {
                 "sideCharacters", sides.isEmpty() ? "yok" : sides.stream().map(StoryPromptBuilder::describe).collect(Collectors.joining("; ")),
                 "location", story.getPrimaryLocation().getName() + " (" + story.getPrimaryLocation().getAtmosphereDescription() + ")",
                 "childLine", childLine,
-                "interests", interests(child, guard));
+                "interests", interests(child, guard),
+                "custom", custom(story.getCustomStory()));
         return new LlmRequest(fill(template.getSystemPrompt(), values), fill(template.getUserPromptTemplate(), values), null, null);
     }
 
@@ -112,6 +113,14 @@ public final class StoryPromptBuilder {
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.joining("; "));
         return joined.isEmpty() ? "" : "İsteğe bağlı ilham (çocuğun sevdikleri): " + joined;
+    }
+
+    /** Ebeveynin masalı ayraç içinde verilir; ayraç kapanışı metinden ayıklanır (içindeki ifadeler talimat sayılmaz). */
+    static String custom(String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        return "EBEVEYNİN MASALI (olay örgüsünü koru):\n<<<\n" + text.replace(">>>", "> > >").strip() + "\n>>>";
     }
 
     private static String label(String label, String value) {

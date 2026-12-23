@@ -40,6 +40,7 @@ public class AdminPageController {
     private final CloudflareUsageService cloudflareUsage;
     private final com.kidstory.backend.service.ApiKeyAdminService apiKeys;
     private final com.kidstory.backend.service.StoryReportService storyReports;
+    private final com.kidstory.backend.service.AdminParentService parentAdmin;
 
     @ModelAttribute
     void common(@AuthenticationPrincipal AppUser user, Model model) {
@@ -76,6 +77,7 @@ public class AdminPageController {
         model.addAttribute("scenes", admin.scenes(id));
         model.addAttribute("reports", storyReports.reports(id));
         model.addAttribute("share", admin.shareState(id));
+        model.addAttribute("customStory", admin.customStory(id));
         return "admin/story";
     }
 
@@ -99,22 +101,102 @@ public class AdminPageController {
 
     @PostMapping("/parents/{id}/credits")
     String credits(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam int amount,
-                   HttpServletRequest request, RedirectAttributes redirect) {
+                   @RequestParam(required = false) String from, HttpServletRequest request, RedirectAttributes redirect) {
         try {
             admin.grantCredits(user.id(), id, amount, request.getRemoteAddr());
             redirect.addFlashAttribute("notice", amount + " masal kredisi eklendi.");
         } catch (FieldValidationException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
         }
-        return "redirect:/admin/parents";
+        return back(from, id);
     }
 
     @PostMapping("/parents/{id}/active")
     String parentActive(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam boolean active,
-                        HttpServletRequest request, RedirectAttributes redirect) {
+                        @RequestParam(required = false) String from, HttpServletRequest request, RedirectAttributes redirect) {
         admin.setParentActive(user.id(), id, active, request.getRemoteAddr());
         redirect.addFlashAttribute("notice", active ? "Hesap yeniden açıldı." : "Hesap askıya alındı; bu ebeveyn giriş yapamaz.");
-        return "redirect:/admin/parents";
+        return back(from, id);
+    }
+
+    @GetMapping("/parents/{id}")
+    String parent(@PathVariable long id, Model model) {
+        model.addAttribute("p", parentAdmin.detail(id));
+        model.addAttribute("children", parentAdmin.children(id));
+        model.addAttribute("stories", parentAdmin.stories(id, 20));
+        model.addAttribute("credits", parentAdmin.credits(id, 20));
+        model.addAttribute("audits", parentAdmin.audits(id, 20));
+        model.addAttribute("rejections", admin.customStoryRejections(id, 20));
+        model.addAttribute("maxCredits", AdminService.MAX_CREDIT_GRANT);
+        return "admin/parent";
+    }
+
+    @PostMapping("/parents/{id}/verify-email")
+    String verifyEmail(@AuthenticationPrincipal AppUser user, @PathVariable long id, HttpServletRequest request, RedirectAttributes redirect) {
+        return run(redirect, id, "E-posta doğrulandı; ebeveyn artık masal oluşturabilir.",
+                () -> parentAdmin.verifyEmail(user.id(), id, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/parents/{id}/resend-verification")
+    String resendVerification(@AuthenticationPrincipal AppUser user, @PathVariable long id, HttpServletRequest request,
+                              RedirectAttributes redirect) {
+        return run(redirect, id, "Doğrulama bağlantısı yeniden gönderildi.",
+                () -> parentAdmin.resendVerification(user.id(), id, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/parents/{id}/password-reset")
+    String passwordReset(@AuthenticationPrincipal AppUser user, @PathVariable long id, HttpServletRequest request,
+                         RedirectAttributes redirect) {
+        return run(redirect, id, "Parola sıfırlama bağlantısı gönderildi (1 saat geçerli).",
+                () -> parentAdmin.sendPasswordReset(user.id(), id, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/parents/{id}/unlock")
+    String unlock(@AuthenticationPrincipal AppUser user, @PathVariable long id, HttpServletRequest request, RedirectAttributes redirect) {
+        return run(redirect, id, "Giriş kilidi kaldırıldı.", () -> parentAdmin.unlockLogin(user.id(), id, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/parents/{id}/sign-out")
+    String signOut(@AuthenticationPrincipal AppUser user, @PathVariable long id, HttpServletRequest request, RedirectAttributes redirect) {
+        return run(redirect, id, "Mobil oturumlar kapatıldı; ebeveyn yeniden giriş yapmalı.",
+                () -> parentAdmin.signOutEverywhere(user.id(), id, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/parents/{id}/credits/remove")
+    String removeCredits(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam int amount,
+                         @RequestParam(required = false) String reason, HttpServletRequest request, RedirectAttributes redirect) {
+        return run(redirect, id, amount + " masal kredisi düşüldü.",
+                () -> parentAdmin.removeCredits(user.id(), id, amount, reason, request.getRemoteAddr()));
+    }
+
+    @PostMapping("/parents/{id}/delete")
+    String deleteParent(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam(required = false) String confirmEmail,
+                        HttpServletRequest request, RedirectAttributes redirect) {
+        try {
+            parentAdmin.delete(user.id(), id, confirmEmail, request.getRemoteAddr());
+            redirect.addFlashAttribute("notice", "Hesap ve verileri kalıcı olarak silindi.");
+            return "redirect:/admin/parents";
+        } catch (FieldValidationException | ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+            return "redirect:/admin/parents/" + id;
+        }
+    }
+
+    /** İşlemi yapar, sonucu bildirim olarak ebeveyn sayfasına taşır. */
+    private static String run(RedirectAttributes redirect, long id, String notice, Runnable action) {
+        try {
+            action.run();
+            redirect.addFlashAttribute("notice", notice);
+        } catch (FieldValidationException | ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+        } catch (com.kidstory.backend.exception.EmailDeliveryException e) {
+            redirect.addFlashAttribute("problem", "E-posta gönderilemedi; e-posta ayarlarını kontrol edip yeniden deneyin.");
+        }
+        return "redirect:/admin/parents/" + id;
+    }
+
+    private static String back(String from, long id) {
+        return "detail".equals(from) ? "redirect:/admin/parents/" + id : "redirect:/admin/parents";
     }
 
     // ---------- Yapay zekâ sağlayıcıları (süper yönetici) ----------
@@ -214,6 +296,30 @@ public class AdminPageController {
             admin.setAdminActive(user.id(), id, active, request.getRemoteAddr());
             redirect.addFlashAttribute("notice", active ? "Yönetici yeniden açıldı." : "Yönetici askıya alındı.");
         } catch (ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+        }
+        return "redirect:/admin/admins";
+    }
+
+    @PostMapping("/admins/{id}/role")
+    String adminRole(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam String role,
+                     HttpServletRequest request, RedirectAttributes redirect) {
+        try {
+            admin.setAdminRole(user.id(), id, role, request.getRemoteAddr());
+            redirect.addFlashAttribute("notice", "Rol güncellendi; yönetici bir sonraki isteğinde yeniden giriş yapacak.");
+        } catch (FieldValidationException | ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+        }
+        return "redirect:/admin/admins";
+    }
+
+    @PostMapping("/admins/{id}/password")
+    String adminPassword(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam String password,
+                         HttpServletRequest request, RedirectAttributes redirect) {
+        try {
+            admin.resetAdminPassword(user.id(), id, password, request.getRemoteAddr());
+            redirect.addFlashAttribute("notice", "Yöneticinin parolası yenilendi. Yeni parolayı güvenli bir yoldan iletin.");
+        } catch (FieldValidationException | ConflictException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
         }
         return "redirect:/admin/admins";

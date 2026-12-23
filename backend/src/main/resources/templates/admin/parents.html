@@ -10,7 +10,7 @@
     <header class="page-head">
         <div>
             <h1 class="page-title">Ebeveynler</h1>
-            <p class="page-lead">Hesapları arayın, kredi ekleyin ya da bir hesabı askıya alın. Askıya alınan ebeveyn giriş yapamaz; verileri silinmez.</p>
+            <p class="page-lead">Hesapları arayın, kredi ekleyin ya da bir hesabı askıya alın. E-posta doğrulama, parola sıfırlama, kredi düşme ve hesap silme gibi işlemler için ebeveynin adına tıklayın.</p>
         </div>
         <form class="search" th:action="@{/admin/parents}" method="get" role="search">
             <label for="q" class="visually-hidden">E-posta veya ad ara</label>
@@ -24,7 +24,7 @@
             <thead><tr><th>Ebeveyn</th><th>E-posta</th><th class="num">Çocuk</th><th class="num">Masal</th><th class="num">Kredi</th><th>Durum</th><th>Kredi ekle</th><th></th></tr></thead>
             <tbody>
             <tr th:each="p : ${parents}" th:classappend="${!p.active} ? 'is-off'">
-                <td><strong th:text="${p.name}">Ad Soyad</strong><br><small th:text="${#temporals.format(p.createdAt, 'dd.MM.yyyy')}">tarih</small></td>
+                <td><a th:href="@{/admin/parents/{id}(id=${p.id})}"><strong th:text="${p.name}">Ad Soyad</strong></a><br><small th:text="${#temporals.format(p.createdAt, 'dd.MM.yyyy')}">tarih</small></td>
                 <td th:text="${p.email}">e-posta</td>
                 <td class="num" th:text="${p.children}">0</td>
                 <td class="num" th:text="${p.stories}">0</td>

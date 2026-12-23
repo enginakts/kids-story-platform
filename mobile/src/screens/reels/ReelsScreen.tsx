@@ -147,8 +147,8 @@ export default function ReelsScreen() {
         <Clapperboard size={36} color={colors.accentSoft} />
         <Text style={styles.emptyTitle}>Henüz paylaşılan masal yok</Text>
         <Text style={styles.emptyText}>
-          Kaydettiğiniz bir masalın sonunda "Keşfet'te paylaş"a dokunun;
-          ekibimiz onaylayınca burada diğer ailelere görünür.
+          Bir masalınızı açıp üstteki paylaş düğmesine dokunun; ekibimiz
+          onaylayınca burada diğer ailelere görünür.
         </Text>
         <Button
           variant="secondary"
@@ -387,8 +387,8 @@ const ReelPage = memo(
           >
             <Heart
               size={22}
-              color={reel.liked ? colors.accent : night.ink}
-              fill={reel.liked ? colors.accent : 'transparent'}
+              color={reel.liked ? colors.coral : night.ink}
+              fill={reel.liked ? colors.coral : 'transparent'}
             />
             <Text style={styles.actionText}>{reel.likes}</Text>
           </Pressable>

@@ -93,7 +93,8 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     SecurityFilterChain adminChain(HttpSecurity http,
-                                   @Qualifier("adminAuthProvider") AuthenticationProvider provider) throws Exception {
+                                   @Qualifier("adminAuthProvider") AuthenticationProvider provider,
+                                   AccountActivityService activity) throws Exception {
         return http
                 .securityMatcher("/admin/**")
                 .authenticationProvider(provider)
@@ -102,7 +103,10 @@ public class SecurityConfig {
                         // Yapay zekâ sağlayıcıları, kullanım/maliyet raporu ve yönetici hesapları yalnızca süper yöneticiye açıktır
                         .requestMatchers("/admin/ai", "/admin/ai/**", "/admin/admins", "/admin/admins/**",
                                 "/admin/usage", "/admin/usage/**", "/admin/keys", "/admin/keys/**").hasAuthority(Role.SUPER_ADMIN)
+                        // Ebeveyn hesabını kalıcı silmek geri alınamaz: yalnızca süper yönetici
+                        .requestMatchers("/admin/parents/*/delete").hasAuthority(Role.SUPER_ADMIN)
                         .anyRequest().hasAnyAuthority(Role.ADMIN, Role.SUPER_ADMIN))
+                .addFilterBefore(new SuspendedParentFilter(activity), AuthorizationFilter.class)
                 .headers(SecurityConfig::browserHeaders)
                 .formLogin(f -> f.loginPage("/admin/login").defaultSuccessUrl("/admin", true)
                         .failureHandler(failureHandler("/admin/login")).permitAll())

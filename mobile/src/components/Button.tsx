@@ -56,13 +56,16 @@ export default function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={colors.ink} />
+        <ActivityIndicator
+          color={variant === 'primary' ? colors.onAccent : colors.ink}
+        />
       ) : (
         <View style={styles.row}>
           {icon}
           <Text
             style={[
               styles.label,
+              variant === 'primary' && styles.primaryLabel,
               variant === 'danger' && styles.dangerLabel,
               variant === 'text' && styles.textLabel,
               inverse && variant !== 'primary' && styles.inverseLabel,
@@ -107,6 +110,7 @@ const styles = StyleSheet.create({
   textPressed: { opacity: 0.6 },
   inactive: { opacity: 0.5 },
   label: { ...type.bodyStrong, color: colors.ink },
+  primaryLabel: { color: colors.onAccent },
   dangerLabel: { color: colors.danger },
   textLabel: { textDecorationLine: 'underline' },
   secondaryInverse: { backgroundColor: night.surface, borderColor: night.ink },

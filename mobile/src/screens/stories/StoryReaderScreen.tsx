@@ -29,6 +29,7 @@ import {
   MoonStar,
   Pause,
   Play,
+  Share2,
   X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -171,6 +172,8 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
     setShareBusy(true);
     setShareError(null);
     try {
+      // Kaydedilmemiş masal paylaşılamaz: önce mevcut adıyla kütüphaneye kaydedilir
+      if (on && !story.saved) await saveStory(story.id, story.title);
       await setShared(story.id, on);
       setDialog(null);
       reload();
@@ -371,6 +374,32 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
         >
           <MoonStar size={22} color={night ? colors.accentSoft : fgMuted} />
         </IconButton>
+        {shareStatus !== 'REJECTED' ? (
+          <IconButton
+            label={
+              shareStatus === 'NONE'
+                ? "Masalı Keşfet'te paylaş"
+                : shareStatus === 'PUBLISHED'
+                ? "Keşfet'te yayında; paylaşımı yönet"
+                : 'Paylaşım onay bekliyor; paylaşımı yönet'
+            }
+            selected={shareStatus !== 'NONE'}
+            onPress={() =>
+              openDialog(shareStatus === 'NONE' ? 'share' : 'unshare')
+            }
+          >
+            <Share2
+              size={22}
+              color={
+                shareStatus === 'NONE'
+                  ? fgMuted
+                  : night
+                  ? colors.accentSoft
+                  : colors.accent
+              }
+            />
+          </IconButton>
+        ) : null}
         <IconButton
           label="Bu masalı bildir"
           onPress={() => openDialog('report')}
@@ -686,6 +715,7 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
           variant="primary"
           title="Keşfet'te paylaşılsın mı?"
           text={
+            (story.saved ? '' : 'Masal önce kütüphanenize kaydedilir. ') +
             'Masal, ekibimiz onayladıktan sonra Keşfet\'te diğer ailelere görünür. Sizin adınız gösterilmez; çocuğunuzun adı masalda "Minik" olarak yazılır ve adını okuyan seslendirme paylaşılmaz. Paylaşımı istediğiniz zaman kaldırabilirsiniz.'
           }
           confirmLabel="Paylaş"
@@ -701,9 +731,19 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
       {dialog === 'unshare' ? (
         <ConfirmDialog
           visible
-          title="Paylaşım kaldırılsın mı?"
-          text="Masal Keşfet'ten hemen kalkar ve beğenileri silinir. Masal sizin kütüphanenizde kalır."
-          confirmLabel="Paylaşımı kaldır"
+          title={
+            shareStatus === 'PUBLISHED'
+              ? "Bu masal Keşfet'te yayında"
+              : 'Paylaşım onay bekliyor'
+          }
+          text={
+            shareStatus === 'PUBLISHED'
+              ? "Diğer aileler bu masalı Keşfet'te okuyabiliyor. Paylaşımı kaldırırsanız masal Keşfet'ten hemen kalkar ve beğenileri silinir; sizin kütüphanenizde kalır."
+              : "Ekibimiz onayladığında masal Keşfet'te diğer ailelere görünecek. İsterseniz paylaşım isteğini geri alabilirsiniz."
+          }
+          confirmLabel={
+            shareStatus === 'PUBLISHED' ? 'Paylaşımı kaldır' : 'Geri al'
+          }
           loading={shareBusy}
           error={shareError}
           onConfirm={() => changeShare(false)}

@@ -56,7 +56,7 @@ public class StoryGenerationService {
     /** existingTitles/themeLabel/locationName/childName: başlık seçimi için (V17); çocuğun adı hiçbir LLM'e gitmez. */
     public record Prepared(Long jobId, LlmRequest textRequest, Function<StoryText, LlmRequest> sceneRequest,
                            boolean childAllowed, String placeholder, List<String> existingTitles, String themeLabel,
-                           String locationName, String childName) {
+                           String locationName, String childName, boolean custom) {
     }
 
     /** title: sunucunun adaylar arasından seçtiği başlık (yer tutucu adlı hâli). */
@@ -80,7 +80,7 @@ public class StoryGenerationService {
                 sceneProbe.schemaName(), sceneProbe.schema());
         return new Prepared(jobId, textRequest, sceneRequest, story.isPersonalizedUsed(), StoryPromptBuilder.placeholder(story, sides),
                 storyRepository.otherTitles(story.getParent().getId(), story.getId()), StoryCatalog.theme(story.getTheme()),
-                story.getPrimaryLocation().getName(), story.getChild().getName());
+                story.getPrimaryLocation().getName(), story.getChild().getName(), story.getCustomStory() != null);
     }
 
     /** İşlem dışında: iki aşamalı LLM çağrısı ve doğrulama. Hata fırlatırsa iş yeniden denenir. */
@@ -110,6 +110,13 @@ public class StoryGenerationService {
             TurkishText.require(parsed.scenes().stream().map(StoryDraft.Scene::text).collect(Collectors.joining(" ")), "Sahne metni");
             return parsed;
         });
+        if (prepared.custom()) {
+            // Ebeveynin masalından üretilen metin de sıkı sözlükle denetlenir; takılırsa iş yeniden denenir
+            java.util.stream.Stream.concat(java.util.stream.Stream.of(title), draft.scenes().stream().map(StoryDraft.Scene::text))
+                    .map(CustomStoryGuard::strictWord).flatMap(java.util.Optional::stream).findFirst().ifPresent(word -> {
+                        throw new com.kidstory.backend.exception.UnsafeContentException("Üretilen masalda uygun olmayan ifade: " + word);
+                    });
+        }
         return new Generated(draft, textProvider.get() + "+" + sceneProvider.get(), title);
     }
 

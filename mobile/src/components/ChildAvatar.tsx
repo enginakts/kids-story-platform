@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, type } from '../theme';
 
-const AVATAR_COLORS = [colors.accent, colors.accentSoft, colors.surfaceMuted];
+const AVATAR_COLORS = [colors.accentTint, colors.accentSoft, colors.blush];
 
 /** Çocuğun baş harfi; rengi kimliğine göre sabittir. */
 export default function ChildAvatar({

@@ -23,7 +23,7 @@ public class GroqLlmClient extends OpenAiCompatibleLlmClient {
 
     @Override
     protected void customize(Map<String, Object> body, LlmRequest request) {
-        body.put("max_completion_tokens", 4096);
+        body.put("max_completion_tokens", 8192);
         body.put("reasoning_effort", "low");
         body.put("include_reasoning", false);
         body.put("messages", List.of(

@@ -25,7 +25,7 @@ public class FeatherlessLlmClient extends OpenAiCompatibleLlmClient {
 
     @Override
     protected void customize(Map<String, Object> body, LlmRequest request) {
-        body.put("max_tokens", 2048);
+        body.put("max_tokens", 4096);
     }
 
     @Override

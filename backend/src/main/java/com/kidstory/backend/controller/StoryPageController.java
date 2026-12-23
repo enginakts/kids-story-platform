@@ -72,7 +72,7 @@ public class StoryPageController {
                   @RequestParam(required = false) Long child, Model model) {
         if (child != null) model.addAttribute("lockedChild", ownedChild(user, child));
         model.addAttribute("form", new StoryRequest(child, null, List.of(), null, StoryEnums.Theme.SHARING,
-                StoryEnums.NarrationStyle.WARM, StoryEnums.Length.MEDIUM, true));
+                StoryEnums.NarrationStyle.WARM, StoryEnums.Length.MEDIUM, true, null));
         return wizardPage(user, model);
     }
 
@@ -183,6 +183,31 @@ public class StoryPageController {
             redirect.addFlashAttribute("problem", e.getMessage());
         }
         return "redirect:/app/stories/" + id + (child != null ? "?child=" + child : "");
+    }
+
+    /** Keşfet'te paylaş: kaydedilmemiş masal önce mevcut adıyla kaydedilir, sonra yönetici onayına gönderilir. */
+    @PostMapping("/app/stories/{id}/share")
+    String share(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
+                 org.springframework.web.servlet.mvc.support.RedirectAttributes redirect) {
+        try {
+            StorySummaryResponse shared = found(() -> {
+                stories.save(user.id(), id, null);
+                return stories.share(user.id(), id);
+            });
+            redirect.addFlashAttribute("notice", "PUBLISHED".equals(shared.shareStatus())
+                    ? "Masal Keşfet'te yayında." : "Paylaşım isteği gönderildi; ekibimiz onaylayınca masal Keşfet'te görünecek.");
+        } catch (FieldValidationException | ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+        }
+        return "redirect:/app/stories/" + id;
+    }
+
+    @PostMapping("/app/stories/{id}/unshare")
+    String unshare(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
+                   org.springframework.web.servlet.mvc.support.RedirectAttributes redirect) {
+        found(() -> stories.unshare(user.id(), id));
+        redirect.addFlashAttribute("notice", "Paylaşım kaldırıldı; masal masallarınız arasında duruyor.");
+        return "redirect:/app/stories/" + id;
     }
 
     /** "Kaydetme": geçici masal silinir ve çocuğun sayfasına dönülür (5 sn'lik "Geri al" tarayıcıda, gönderimden önce). */

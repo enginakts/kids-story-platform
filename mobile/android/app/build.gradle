@@ -74,13 +74,16 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 def hasUploadKey = ['MASAL_UPLOAD_STORE_FILE', 'MASAL_UPLOAD_STORE_PASSWORD',
                     'MASAL_UPLOAD_KEY_ALIAS', 'MASAL_UPLOAD_KEY_PASSWORD'].every { project.hasProperty(it) }
+// Yalnızca deneme APK'sı için (GitHub Actions): -PmasalTestSigning verilirse herkese açık hata ayıklama
+// anahtarıyla imzalanır. Bu APK Play Store'a yüklenemez; yalnızca telefonlara doğrudan kurmak içindir.
+def testSigning = project.hasProperty('masalTestSigning')
 
 // Yükleme anahtarı tanımlı değilse yayın paketi (APK/AAB) derlenmez; açık bir hata verilir.
 gradle.taskGraph.whenReady { graph ->
     def releasePackaging = graph.allTasks.any {
         (it.name.startsWith('bundle') || it.name.startsWith('assemble') || it.name.startsWith('package')) && it.name.endsWith('Release')
     }
-    if (releasePackaging && !hasUploadKey) {
+    if (releasePackaging && !hasUploadKey && !testSigning) {
         throw new GradleException('Yayın derlemesi için yükleme anahtarı tanımlı değil. ' +
                 'MASAL_UPLOAD_STORE_FILE, MASAL_UPLOAD_STORE_PASSWORD, MASAL_UPLOAD_KEY_ALIAS ve ' +
                 'MASAL_UPLOAD_KEY_PASSWORD değerlerini ~/.gradle/gradle.properties dosyasına yazın (README).')
@@ -124,7 +127,7 @@ android {
         }
         release {
             // Herkese açık hata ayıklama anahtarıyla imzalanmış bir yayın derlemesi Play'e yüklenmemeli.
-            signingConfig hasUploadKey ? signingConfigs.release : null
+            signingConfig hasUploadKey ? signingConfigs.release : (testSigning ? signingConfigs.debug : null)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

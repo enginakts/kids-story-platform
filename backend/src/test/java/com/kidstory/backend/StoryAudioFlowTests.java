@@ -64,6 +64,7 @@ class StoryAudioFlowTests {
     @Autowired @Qualifier("sceneLlm") ScriptedLlmClient scenes;
     @Autowired ScriptedTtsClient tts;
     @Autowired StoryGenerationWorker worker;
+    @Autowired com.kidstory.backend.service.AdminService admin;
 
     private String token;
     private String email;
@@ -213,6 +214,38 @@ class StoryAudioFlowTests {
         mvc.perform(post("/app/stories/" + storyId + "/audio").session(session).with(csrf()))
                 .andExpect(redirectedUrl("/app/stories/" + storyId));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM generation_jobs WHERE story_id = ? AND job_type = 'SCENE_AUDIO'",
+                Integer.class, storyId)).isEqualTo(4);
+    }
+
+    @Test
+    void sharedPersonalizedStoryGetsReelAudioThatSaysMinikInsteadOfTheChildName() throws Exception {
+        long storyId = completedStory("WARM");
+        runAll(); // asıl ses: çocuğun adını okur
+        assertThat(tts.requests).anyMatch(r -> r.text().contains("Ada"));
+        tts.reset();
+        mvc.perform(post("/api/v1/stories/" + storyId + "/save").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"));
+        mvc.perform(post("/api/v1/stories/" + storyId + "/share").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        Long adminId = jdbc.queryForObject("SELECT min(id) FROM admins", Long.class);
+        admin.moderate(adminId, storyId, com.kidstory.backend.entity.StoryModerationReview.Decision.APPROVED, null, "127.0.0.1");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM generation_jobs WHERE story_id = ? AND job_type = 'REEL_AUDIO' AND status = 'QUEUED'",
+                Integer.class, storyId)).isEqualTo(4);
+
+        runAll();
+
+        assertThat(tts.requests).hasSize(4).allMatch(r -> !r.text().contains("Ada"));
+        assertThat(tts.requests.getFirst().text()).contains("Minik");
+        // Keşfet sesi ayrı dosyada; asıl ses değişmez
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM story_scenes WHERE story_id = ? AND reel_audio_url LIKE '%/reel-scene-%' AND audio_url NOT LIKE '%reel%'",
+                Integer.class, storyId)).isEqualTo(4);
+        mvc.perform(get("/api/v1/reels").header("Authorization", "Bearer " + token))
+                .andExpect(content().string(containsString("/api/v1/reels/" + storyId + "/scenes/1/audio")));
+        mvc.perform(get("/api/v1/reels/" + storyId + "/scenes/1/audio").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        // Yeniden onay: ses hazır olduğu için yeni iş açılmaz
+        admin.moderate(adminId, storyId, com.kidstory.backend.entity.StoryModerationReview.Decision.APPROVED, null, "127.0.0.1");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM generation_jobs WHERE story_id = ? AND job_type = 'REEL_AUDIO'",
                 Integer.class, storyId)).isEqualTo(4);
     }
 

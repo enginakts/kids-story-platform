@@ -53,6 +53,8 @@ public class AdminService {
     private final StoryModerationReviewRepository reviews;
     private final BillingService billing;
     private final PasswordEncoder passwordEncoder;
+    private final com.kidstory.backend.security.LoginAttemptService loginAttempts;
+    private final StoryAudioService audio;
 
     public record Overview(long parents, long verifiedParents, long children, long stories, long storiesThisWeek,
                            long failedStories, long pendingModeration, List<StoryRow> recentStories, List<AuditRow> recentAudits) {}
@@ -183,6 +185,24 @@ public class AdminService {
                         instant(r.getTimestamp(6))), limit);
     }
 
+    /** V30: ebeveynin yazdığı masal metni (yoksa null). */
+    @Transactional(readOnly = true)
+    public String customStory(long storyId) {
+        return jdbc.query("SELECT custom_story FROM stories WHERE id = ?", (rs, i) -> rs.getString(1), storyId)
+                .stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    public record CustomStoryRejection(java.time.LocalDateTime at, String category, String reason) {}
+
+    /** V30: reddedilen kendi masalı denemeleri (metin saklanmaz). */
+    @Transactional(readOnly = true)
+    public List<CustomStoryRejection> customStoryRejections(long parentId, int limit) {
+        return jdbc.query("""
+                SELECT created_at, category, reason FROM custom_story_rejections WHERE parent_id = ? ORDER BY created_at DESC LIMIT ?""",
+                (rs, i) -> new CustomStoryRejection(rs.getTimestamp(1).toInstant().atZone(ISTANBUL).toLocalDateTime(),
+                        rs.getString(2), rs.getString(3)), parentId, limit);
+    }
+
     // ---------- Değişiklikler (hepsi denetim kaydı bırakır) ----------
 
     @Transactional
@@ -197,6 +217,7 @@ public class AdminService {
             if (story.getPublishedAt() == null) {
                 story.setPublishedAt(java.time.Instant.now());
             }
+            audio.enqueueForReels(story); // Keşfet'te dinlenecek ses (kişiselleştirilmişse adı "Minik" okunur)
         } else {
             story.setPublishedAt(null);
         }
@@ -294,8 +315,54 @@ public class AdminService {
             throw new ConflictException("Kendi hesabınızı askıya alamazsınız");
         }
         Admin admin = admins.findById(targetId).orElseThrow(() -> new NotFoundException("Yönetici bulunamadı"));
+        if (!active && admin.isActive() && Role.SUPER_ADMIN.equals(admin.getRole().getName()) && activeSuperAdmins() <= 1) {
+            throw new ConflictException("Son etkin süper yönetici askıya alınamaz");
+        }
         admin.setActive(active);
         audit(adminId, active ? "ADMIN_ACTIVATED" : "ADMIN_SUSPENDED", "admin", targetId, admin.getUsername(), ip);
+    }
+
+    /**
+     * Yöneticinin rolünü değiştirir. Kendi rolünüzü değiştiremezsiniz; son etkin süper yönetici de yöneticiye indirilemez,
+     * böylece panelde ayarları yönetecek kimse kalmaması önlenir.
+     */
+    @Transactional
+    public void setAdminRole(long adminId, long targetId, String role, String ip) {
+        if (!Role.ADMIN.equals(role) && !Role.SUPER_ADMIN.equals(role)) {
+            throw new FieldValidationException("role", "Geçersiz rol");
+        }
+        if (adminId == targetId) {
+            throw new ConflictException("Kendi rolünüzü değiştiremezsiniz");
+        }
+        Admin admin = admins.findById(targetId).orElseThrow(() -> new NotFoundException("Yönetici bulunamadı"));
+        if (role.equals(admin.getRole().getName())) {
+            return;
+        }
+        if (Role.SUPER_ADMIN.equals(admin.getRole().getName()) && admin.isActive() && activeSuperAdmins() <= 1) {
+            throw new ConflictException("Son etkin süper yönetici yöneticiye indirilemez");
+        }
+        admin.setRole(roles.findByName(role).orElseThrow());
+        audit(adminId, "ADMIN_ROLE_CHANGED", "admin", targetId, admin.getUsername() + " → " + role, ip);
+    }
+
+    /** Başka bir yöneticinin parolasını yeniler (parolasını unuttuysa). Giriş kilidi de kaldırılır. Parola kayda yazılmaz. */
+    @Transactional
+    public void resetAdminPassword(long adminId, long targetId, String password, String ip) {
+        if (adminId == targetId) {
+            throw new ConflictException("Kendi parolanızı buradan değiştiremezsiniz");
+        }
+        if (password == null || password.length() < 10 || password.length() > 72) {
+            throw new FieldValidationException("password", "Parola 10 ile 72 karakter arasında olmalıdır");
+        }
+        Admin admin = admins.findById(targetId).orElseThrow(() -> new NotFoundException("Yönetici bulunamadı"));
+        admin.setPasswordHash(passwordEncoder.encode(password));
+        loginAttempts.reset("admin", admin.getUsername());
+        audit(adminId, "ADMIN_PASSWORD_RESET", "admin", targetId, admin.getUsername(), ip);
+    }
+
+    private long activeSuperAdmins() {
+        return count("SELECT count(*) FROM admins a JOIN roles r ON r.id = a.role_id WHERE a.is_active AND r.name = '"
+                + Role.SUPER_ADMIN + "'");
     }
 
     /** Yönetici işlemlerinin kaydı; karakter ve mekân kütüphanesi (CharacterService) de kullanır. */

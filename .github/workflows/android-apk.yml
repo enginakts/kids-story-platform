@@ -1,0 +1,70 @@
+# Deneme APK'sı: GitHub'da Actions > "Android APK" > "Run workflow" ile çalıştırılır.
+# Sunucu adresini (https://...) girin; bitince APK, çalıştırmanın sayfasındaki "Artifacts" bölümünden indirilir.
+# APK herkese açık hata ayıklama anahtarıyla imzalanır: telefonlara doğrudan kurmak içindir, Play Store'a yüklenemez.
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Uygulamanın bağlanacağı sunucu adresi (https:// ile başlamalı)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Paketleri kur
+        run: npm ci
+
+      - name: Sunucu adresini yaz
+        env:
+          API_URL: ${{ inputs.api_url }}
+        run: |
+          case "$API_URL" in
+            https://*) ;;
+            *) echo "Sunucu adresi https:// ile başlamalı: $API_URL"; exit 1 ;;
+          esac
+          node -e '
+            const fs = require("fs");
+            const file = "src/config.ts";
+            const url = process.env.API_URL.trim().replace(/\/+$/, "");
+            const before = fs.readFileSync(file, "utf8");
+            const after = before.replace("const RELEASE_API_URL = '"''"';", "const RELEASE_API_URL = " + JSON.stringify(url) + ";");
+            if (after === before) { console.error("config.ts içinde RELEASE_API_URL bulunamadı"); process.exit(1); }
+            fs.writeFileSync(file, after);
+          '
+          grep -n "const RELEASE_API_URL" src/config.ts
+
+      - name: APK'yı derle
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease -PmasalTestSigning -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masal-dunyasi-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14

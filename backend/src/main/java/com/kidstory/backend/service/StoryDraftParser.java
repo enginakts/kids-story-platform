@@ -22,8 +22,8 @@ public class StoryDraftParser {
     /** Sahne metni: hedef 45-75 kelime (3-5 kısa cümle, prompt'ta). Alt sınır model biraz kısa yazınca masal düşmesin diye
      *  25'tir (ilk denemede 29 kelimelik sahne masalı düşürdü); üst sınır metnin kontrolsüz uzamasını önler. */
     static final int MIN_SCENE_WORDS = 25;
-    static final int MAX_SCENE_WORDS = 100;
-    static final int MAX_SCENE_CHARS = 800;
+    static final int MAX_SCENE_WORDS = 240; // V29: klasik masal uzunluğu (~110-180 kelime) + pay
+    static final int MAX_SCENE_CHARS = 1800;
 
     private final ContentFilterService contentFilter;
 
@@ -36,7 +36,7 @@ public class StoryDraftParser {
         }
         String body = Arrays.stream(text.substring(newline + 1).split("\n"))
                 .map(String::strip).filter(s -> !s.isEmpty()).collect(Collectors.joining("\n\n"));
-        if (body.length() < 40 || body.length() > 8000) {
+        if (body.length() < 40 || body.length() > 14000) {
             throw new UnsafeContentException("Masal metni uzunluğu geçersiz");
         }
         check(body, childAllowed, placeholder);

@@ -135,7 +135,7 @@ export default function ChildrenScreen() {
               action={
                 <Button
                   title="İlk çocuğu ekle"
-                  icon={<Plus size={20} color={colors.ink} />}
+                  icon={<Plus size={20} color={colors.onAccent} />}
                   onPress={add}
                 />
               }
