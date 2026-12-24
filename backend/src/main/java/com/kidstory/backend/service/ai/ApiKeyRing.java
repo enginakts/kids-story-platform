@@ -1,14 +1,17 @@
 package com.kidstory.backend.service.ai;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
-import java.util.function.Function;
-
 /**
- * Bir servisin (ör. gemini-tts) .env'deki anahtarları, birincilden yedeğe sırayla. Her çağrı ilk açık anahtarla yapılır;
- * anahtar 401/402/403 ya da 429 alırsa otomatik kapatılır ve aynı çağrı sıradaki anahtarla denenir. Açık anahtar
+ * Bir servisin (ör. gemini-tts) .env'deki anahtarları, dönüşümlü. Kullanılan anahtar kotası dolana kadar kullanılır;
+ * 401/402/403 ya da 429 alırsa otomatik kapatılır ve aynı çağrı sıradaki anahtarla denenir (sonuncudan sonra yeniden
+ * birinciye dönülür). Dakikalık hız sınırında anahtar kapanmaz, bildirilen süre kadar dinlenir. Açık anahtar
  * kalmazsa hata yönlendiriciye (AiRouter) döner ve o da sıradaki sağlayıcıya geçer.
  */
 public final class ApiKeyRing {
@@ -44,7 +47,7 @@ public final class ApiKeyRing {
 
     public <R> R call(Function<ApiCredential, R> attempt) {
         RuntimeException last = null;
-        for (ApiCredential credential : credentials) {
+        for (ApiCredential credential : rotation()) {
             if (!states.usable(service, credential.slot())) {
                 continue;
             }
@@ -55,12 +58,15 @@ public final class ApiKeyRing {
                 if (e.getStatus() != 429) {
                     throw e; // 503: sağlayıcı yoğun, anahtarla ilgisi yok
                 }
-                disable(credential, 429, e.getMessage());
+                disable(credential, 429, e.getMessage(), e.isShortLimit() ? Duration.ofSeconds(e.getRetryAfterSeconds()) : null);
                 last = e;
             } catch (KeyRejectedException e) {
-                disable(credential, e.getStatus(), e.getMessage());
+                disable(credential, e.getStatus(), e.getMessage(), null);
                 last = e;
             }
+        }
+        if (!hasUsable()) {
+            states.exhausted(service, last == null ? null : last.getMessage());
         }
         if (last == null) {
             throw new IllegalStateException(service + " için açık API anahtarı yok");
@@ -68,8 +74,21 @@ public final class ApiKeyRing {
         throw last;
     }
 
-    private void disable(ApiCredential credential, int status, String reason) {
-        log.warn("{} anahtarı {} otomatik kapatıldı (HTTP {}); varsa yedek anahtara geçiliyor", service, credential, status);
-        states.autoDisable(service, credential.slot(), status, reason);
+    /** En son kullanılan anahtardan başlayan sıra: 2 kullanılıyorsa 2, 1. */
+    private List<ApiCredential> rotation() {
+        int current = credentials.size() < 2 ? 0 : states.current(service);
+        List<ApiCredential> order = new ArrayList<>(credentials);
+        for (int i = 0; i < credentials.size(); i++) {
+            if (credentials.get(i).slot() == current) {
+                Collections.rotate(order, -i);
+            }
+        }
+        return order;
+    }
+
+    private void disable(ApiCredential credential, int status, String reason, Duration rest) {
+        log.warn("{} anahtarı {} {} (HTTP {}); varsa sıradaki anahtara geçiliyor", service, credential,
+                rest == null ? "otomatik kapatıldı" : rest.toSeconds() + " sn dinlendiriliyor", status);
+        states.autoDisable(service, credential.slot(), status, reason, rest);
     }
 }

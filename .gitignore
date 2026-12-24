@@ -46,3 +46,6 @@ __pycache__/
 
 # Masal ses dosyaları (yerel)
 backend/media/
+
+# Sunucu yedekleri
+/backups/

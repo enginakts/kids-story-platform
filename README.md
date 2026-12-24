@@ -10,7 +10,7 @@ Proje tek bir Spring Boot uygulamasıdır. Web arayüzü Thymeleaf ile sunucuda 
 | :--- | :--- | :--- |
 | Arka uç | Spring Boot 4.1, Java 21 | Tek uygulama, özelliğe göre paketler |
 | Web | Thymeleaf | `/`, `/app/**`, `/admin/**`; oturum ve CSRF korumalı |
-| Mobil | REST API | `/api/v1/**`; JWT, oturumsuz. Mobil istemci sonraki aşamada |
+| Mobil | REST API | `/api/v1/**`; JWT, oturumsuz. Mobil istemci `mobile/` klasöründe (React Native) |
 | Veritabanı | PostgreSQL 16 | Şema yalnızca Flyway ile yönetilir |
 | Masal metni | Groq (`openai/gpt-oss-120b`); yedek: Trendyol LLM (`Trendyol-LLM-8B-T1`), Featherless AI | `AiRouter`, `ai_providers_config` (`LLM`) öncelik sırasıyla sağlayıcı dener |
 | Sahnelere bölme | Google Gemini Flash (`gemini-3.6-flash`) | Aynı yönlendirici, `SCENE` rolü; JSON şemalı çıktı |
@@ -29,19 +29,23 @@ kids-story-platform/
 │   │   ├── config/                            # Güvenlik zincirleri, ilk yönetici kurulumu
 │   │   ├── controller/                        # REST API (AuthController vb.) ve Thymeleaf sayfa controller'ları
 │   │   ├── dto/                               # Request/Response sınıfları
-│   │   ├── entity/                            # 37 tablonun JPA entity modelleri
+│   │   ├── entity/                            # tabloların JPA entity modelleri
 │   │   ├── exception/                         # Hata sınıfları ve API hata yönetimi
 │   │   ├── repository/                        # Spring Data JPA repository arayüzleri
 │   │   ├── security/                          # JWT üretimi/doğrulaması, kullanıcı yükleme
 │   │   └── service/                           # İş mantığı (AuthService vb.)
 │   │       └── ai/                            # Değiştirilebilir LLM, görsel ve TTS katmanı
 │   ├── src/main/resources/
-│   │   ├── db/migration/                      # Flyway şeması (V1 çekirdek, V2 başlangıç verisi, V3 sohbet)
+│   │   ├── db/migration/                      # Flyway şeması (sıra numaralı; uygulama açılırken işlenir)
 │   │   ├── templates/                         # Thymeleaf sayfaları
 │   │   ├── static/css/                        # Arayüz stilleri
 │   │   └── application*.properties            # dev / prod profilleri
 │   └── pom.xml
+├── mobile/                                    # React Native uygulaması
+├── deploy/                                    # Sunucu kurulumu: Caddy, yedekleme, ayar şablonu
 ├── docker-compose.yml                         # İsteğe bağlı yerel PostgreSQL
+├── docker-compose.prod.yml                    # Tek sunuculu yayın kurulumu
+├── .github/workflows/tests.yml                # Her gönderimde testler (yalnızca uyarır)
 ├── platform_mimari_ve_veritabani_rehberi.md   # Tablo ve ilişki rehberi
 ├── kullanilan_modeller_rehberi.md             # Yapay zekâ sağlayıcı adayları
 └── adim_adim_gelistirme_plani.md              # Yol haritası
@@ -49,7 +53,7 @@ kids-story-platform/
 
 `exception/` ve `service/ai/` eski yapıya eklenen iki yeni klasördür. Arayüz kuralları [tasarim_sistemi.md](./tasarim_sistemi.md) dosyasındadır. Web arayüzü Thymeleaf ile sunucuda üretildiği için ayrı bir React `frontend/` uygulaması yoktur; sayfalar `backend/src/main/resources/templates` altındadır.
 
-Şema `backend/src/main/resources/db/migration` altındadır ve 37 tablodan oluşur. Tablo açıklamaları için [platform_mimari_ve_veritabani_rehberi.md](./platform_mimari_ve_veritabani_rehberi.md) dosyasına bakın.
+Şema `backend/src/main/resources/db/migration` altındadır ve 41 tablodan oluşur. Tablo açıklamaları için [platform_mimari_ve_veritabani_rehberi.md](./platform_mimari_ve_veritabani_rehberi.md) dosyasına bakın.
 
 ## Çalıştırma
 
@@ -84,7 +88,7 @@ Paketler web'de `/app/credits` sayfasındadır; ödeme iyzico'nun sayfasında ya
 
 1. `backend/.env` içinde `IYZICO_API_KEY` ve `IYZICO_SECRET_KEY` (deneme: sandbox-merchant.iyzipay.com).
 2. `IYZICO_IDENTITY_NUMBER`: iyzico alıcı kimlik numarasını zorunlu tutar, biz ebeveynden istemeyiz. Buraya yalnızca iyzico'nun yazılı bildirdiği değer yazılır.
-3. En az bir paketin açık olması (yönetim ekranı P4'te gelecek): `UPDATE credit_packages SET is_active = TRUE WHERE code IN ('STARTER','ECONOMY','ADVANCED');`
+3. En az bir paketin açık olması: `UPDATE credit_packages SET is_active = TRUE WHERE code IN ('STARTER','ECONOMY','ADVANCED');`
 
 Varsayılan adres deneme ortamıdır; canlı için `IYZICO_BASE_URL=https://api.iyzipay.com`. Bildirim (webhook) adresi iyzico paneline `APP_BASE_URL/payments/iyzico/webhook` olarak yazılır; bildirim gelmezse bekleyen siparişler dakikada bir sorgulanır, ödenmeyenler 30 dakika sonra kapanır. Üstü çizili fiyat `PAYMENTS_SHOW_LIST_PRICE=true` ile açılır (yasal onaydan sonra).
 
@@ -97,7 +101,7 @@ Mobil uygulamada satın alma `MOBILE_WEB_CHECKOUT` ile açılır (geliştirmede 
 ```bash
 docker compose up -d
 cd backend
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
 ### Adresler
@@ -106,10 +110,10 @@ cd backend
 | :--- | :--- |
 | `http://localhost:8080/` | Ana sayfa |
 | `http://localhost:8080/register` | Ebeveyn kaydı |
-| `http://localhost:8080/admin/login` | Yönetici girişi (`dev`: `superadmin` / `DevAdmin123!`) |
+| `http://localhost:8080/admin/login` | Yönetici girişi (`backend/.env` içindeki `ADMIN_USERNAME` / `ADMIN_PASSWORD`) |
 | `http://localhost:8080/admin` | Yönetim paneli: genel bakış, masallar ve içerik onayı, ebeveynler (kredi ekleme, askıya alma), karakter ve mekân kütüphanesi (yalnızca yöneticiler ekler; ebeveynler masal oluştururken seçer). Süper yönetici ayrıca yapay zekâ sağlayıcılarını ve yönetici hesaplarını yönetir. Her değişiklik `admin_audit_logs` tablosuna yazılır |
 
-Bu yönetici hesabı yalnızca `dev` profiline aittir.
+Depoda hazır hesap ya da parola yoktur. `backend/.env` içinde `JWT_SECRET` zorunludur; etkin süper yönetici yoksa `ADMIN_USERNAME`, `ADMIN_EMAIL` ve `ADMIN_PASSWORD` ile oluşturulur (şablon: `backend/.env.example`). Profil (`dev` ya da `prod`) açıkça seçilmezse uygulama başlamaz.
 
 ### Testler
 
@@ -118,7 +122,9 @@ cd backend
 ./mvnw test
 ```
 
-Testler Docker olmadan gerçek PostgreSQL üzerinde çalışır.
+Testler Docker olmadan gerçek PostgreSQL üzerinde çalışır. Mobil denetimler: `cd mobile`, ardından `npx tsc --noEmit`, `npm run lint`, `npm test`.
+
+Aynı denetimler GitHub'da her gönderimde çalışır; hata gönderimi engellemez, yalnızca kırmızı görünür.
 
 ## Üretim ortamı
 
@@ -137,6 +143,30 @@ Sahne resimleri için `CLOUDFLARE_ACCOUNT_ID` ve `CLOUDFLARE_API_TOKEN` zorunlud
 
 İlk yönetici için `ADMIN_USERNAME`, `ADMIN_EMAIL` ve `ADMIN_PASSWORD` verilir. Taslak yapay zekâ adaptörleri `prod` profilinde yüklenmez.
 
+### Sunucuya kurulum (Docker)
+
+Tek sunucuda HTTPS (Caddy), uygulama, PostgreSQL ve günlük yedek birlikte çalışır. Alan adının DNS kaydı sunucuyu göstermeli, 80 ve 443 kapıları açık olmalıdır.
+
+```bash
+cp deploy/.env.example deploy/.env   # doldurun
+docker compose --env-file deploy/.env -f docker-compose.prod.yml up -d --build
+docker compose --env-file deploy/.env -f docker-compose.prod.yml ps
+```
+
+`https://ALAN_ADI/health` uygulama ve veritabanı çalışıyorsa 200 döner. Kendi ters vekilinizi kullanırsanız `TRUSTED_PROXIES` onun IP adresine uymalıdır; yoksa bütün ziyaretçiler tek IP sayılır ve istek sınırına birlikte takılır.
+
+**Yedek:** Her gün `backups/` klasörüne veritabanı (`db-*.dump`) ve medya (`media-*.tar.gz`) yazılır, 14 günden eskiler silinir. Bu klasörü ayrıca başka bir makineye kopyalayın; sunucu kaybolursa aynı diskteki yedek de kaybolur. Elle yedek: `docker compose --env-file deploy/.env -f docker-compose.prod.yml exec backup sh /backup.sh`.
+
+**Yedekten dönme** (mevcut verinin üzerine yazar; `TARIH` dosya adındaki damgadır):
+
+```bash
+C="docker compose --env-file deploy/.env -f docker-compose.prod.yml"
+$C stop app
+$C exec backup sh -c 'PGPASSWORD=$POSTGRES_PASSWORD pg_restore -h postgres -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists --no-owner --single-transaction /backups/db-TARIH.dump'
+$C run --rm --no-deps -u root -v ./backups:/backups:ro --entrypoint sh app -c 'tar -C /media -xzf /backups/media-TARIH.tar.gz'
+$C start app
+```
+
 ## REST API
 
 | Yöntem | Yol | Açıklama |
@@ -154,21 +184,24 @@ Sahne resimleri için `CLOUDFLARE_ACCOUNT_ID` ve `CLOUDFLARE_API_TOKEN` zorunlud
 | POST | `/api/v1/account/verify-email/resend` | Doğrulama bağlantısını yeniden gönderir |
 | GET | `/api/v1/account` | Hesap bilgisi, çocuk ve masal sayısı, kalan krediler |
 | PUT | `/api/v1/account/name` | Ad ve soyadı günceller |
-| POST | `/api/v1/account/password` | Parolayı değiştirir; diğer mobil oturumlar kapanır, yanıtta yeni token'lar döner |
+| POST | `/api/v1/account/password` | Parolayı değiştirir (204); bütün cihazlarda oturum kapanır |
 | GET | `/api/v1/account/export` | Hesap verilerini JSON olarak verir (KVKK) |
 | POST | `/api/v1/account/delete` | Hesabı kalıcı olarak siler (`confirmWord`: `SİL`, `password`) |
 | GET, POST | `/api/v1/children` | Çocukları listeler, ekler |
-| PUT, DELETE | `/api/v1/children/{id}` | Çocuğu günceller, pasife alır |
+| PUT, DELETE | `/api/v1/children/{id}` | Çocuğu günceller, kalıcı olarak siler (kayıtlı masallar kalır). Plan sınırında ekleme 409 ve `code: PLAN_LIMIT` döner |
 | GET, POST | `/api/v1/characters` | Ebeveynin karakterleri ve hazır karakterler; yeni karakter |
 | PUT, DELETE | `/api/v1/characters/{id}` | Karakteri günceller, pasife alır |
 | GET | `/api/v1/characters/options` | Tür, renk, kıyafet ve aksesuar seçenekleri |
 | GET | `/api/v1/locations` | Sistem mekân şablonları |
-| POST | `/api/v1/stories` | Masal ister (1 kredi); 202 döner, masal arka planda hazırlanır |
-| GET | `/api/v1/stories` | Ebeveynin kaydedilmiş masalları ve durumları |
+| POST | `/api/v1/stories` | Masal ister (1 kredi); 202 döner, masal arka planda hazırlanır. Aynı `requestId` ile yinelenen istek ikinci kredi harcamaz. Kredi yoksa 409 ve `code: NO_CREDITS` |
+| GET | `/api/v1/stories` | Kaydedilmiş masallar, 20'şer (`page`, `childId`, `favorites`) |
+| GET | `/api/v1/stories/counts` | Kayıtlı ve favori masal sayısı |
+| DELETE | `/api/v1/stories/{id}` | Masalı kalıcı olarak siler; kredi iade edilmez |
+| POST, DELETE | `/api/v1/stories/{id}/share` | Keşfet'te paylaşma isteği (`showRealName`, varsayılan `false`: ad gizli); paylaşımı kaldırma |
 | GET | `/api/v1/stories/latest` | Kaydedilmemiş en yeni masal (isteğe bağlı `childId`); yoksa 204 |
 | POST | `/api/v1/stories/{id}/save` | Masalı kaydeder (isteğe bağlı `title`); kaydedilmeyen masal 24 saat sonra silinir |
 | POST | `/api/v1/stories/{id}/discard` | Kaydedilmemiş masalı siler |
-| PUT | `/api/v1/stories/{id}/title` | Başlığı değiştirir |
+| PUT | `/api/v1/stories/{id}/title` | Başlığı değiştirir; masal paylaşılıyorken 409 |
 | GET | `/api/v1/stories/{id}` | Masalın sahneleri, resim ve ses durumu (`images.status`, `audio.status`: `NONE`, `PREPARING`, `READY`, `PARTIAL`, `FAILED`) |
 | GET | `/api/v1/stories/{id}/scenes/{n}/audio` | Sahne sesi (MP3, Range destekli); yalnızca masalın sahibi |
 | POST | `/api/v1/stories/{id}/audio` | Hazırlanamamış sahne seslerini yeniden ister; 202 döner |

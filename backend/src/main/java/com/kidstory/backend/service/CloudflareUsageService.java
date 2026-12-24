@@ -1,16 +1,18 @@
 package com.kidstory.backend.service;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-
+import com.kidstory.backend.service.ai.ApiKeyRing;
+import com.kidstory.backend.service.ai.CloudflareImageClient;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 
 /**
  * Cloudflare Workers AI'nin resmî günlük kullanımı (nöron), GraphQL analiz API'sinden. Görsel üretmez, kota harcamaz.
@@ -28,7 +30,7 @@ public class CloudflareUsageService {
                 count sum { totalNeurons } dimensions { modelId } } } } }""";
 
     /** available=false ise message nedeni söyler. dailyNeurons: ücretsiz günlük pay (ayarlanabilir). */
-    public record Usage(boolean configured, boolean available, long neurons, long requests, long dailyNeurons,
+    public record Usage(String label, boolean configured, boolean available, long neurons, long requests, long dailyNeurons,
                         String message, Instant fetchedAt) {
 
         public long remaining() {
@@ -46,36 +48,39 @@ public class CloudflareUsageService {
     }
 
     private final RestClient client;
-    private final String accountId;
-    private final String apiToken;
+    private final ApiKeyRing keys;
     private final long dailyNeurons;
-    private volatile Usage cached;
+    private volatile List<Usage> cached;
 
-    public CloudflareUsageService(RestClient.Builder builder,
+    public CloudflareUsageService(RestClient.Builder builder, ApiKeyRegistry registry,
                                   @Value("${app.ai.cloudflare.base-url:https://api.cloudflare.com/client/v4}") String baseUrl,
-                                  @Value("${app.ai.cloudflare.account-id:}") String accountId,
-                                  @Value("${app.ai.cloudflare.api-token:}") String apiToken,
                                   @Value("${app.ai.cloudflare.daily-neurons:10000}") long dailyNeurons) {
-        this.client = builder.clone().baseUrl(baseUrl.replaceAll("/+$", "")).build();
-        this.accountId = accountId;
-        this.apiToken = apiToken;
+        // Yavaş yanıt yönetim sayfasını bekletmesin
+        SimpleClientHttpRequestFactory http = new SimpleClientHttpRequestFactory();
+        http.setConnectTimeout(Duration.ofSeconds(3));
+        http.setReadTimeout(Duration.ofSeconds(8));
+        this.client = builder.clone().requestFactory(http).baseUrl(baseUrl.replaceAll("/+$", "")).build();
+        this.keys = registry.ring(CloudflareImageClient.NAME);
         this.dailyNeurons = dailyNeurons;
     }
 
-    public Usage today() {
-        Usage c = cached;
-        if (c != null && c.fetchedAt().plus(CACHE).isAfter(Instant.now())) {
+    /** Her Cloudflare hesabının (anahtarın) bugünkü kullanımı. */
+    public List<Usage> today() {
+        List<Usage> c = cached;
+        if (c != null && c.getFirst().fetchedAt().plus(CACHE).isAfter(Instant.now())) {
             return c;
         }
-        Usage fresh = fetch();
+        List<Usage> fresh = keys.credentials().isEmpty()
+                ? List.of(new Usage("Cloudflare", false, false, 0, 0, dailyNeurons, "Cloudflare anahtarı tanımlı değil.", Instant.now()))
+                : keys.credentials().stream().map(k -> fetch(k.slot() + ". anahtar", k.account(), k.secret())).toList();
         cached = fresh;
         return fresh;
     }
 
     @SuppressWarnings("unchecked")
-    private Usage fetch() {
-        if (accountId.isBlank() || apiToken.isBlank()) {
-            return new Usage(false, false, 0, 0, dailyNeurons, "Cloudflare anahtarı tanımlı değil.", Instant.now());
+    private Usage fetch(String label, String accountId, String apiToken) {
+        if (accountId == null || accountId.isBlank()) {
+            return new Usage(label, false, false, 0, 0, dailyNeurons, "Cloudflare hesap kimliği tanımlı değil.", Instant.now());
         }
         try {
             Map<String, Object> body = client.post().uri("/graphql")
@@ -85,7 +90,7 @@ public class CloudflareUsageService {
             List<Map<String, Object>> errors = body == null ? null : (List<Map<String, Object>>) body.get("errors");
             if (errors != null && !errors.isEmpty()) {
                 String msg = String.valueOf(errors.getFirst().get("message"));
-                return new Usage(true, false, 0, 0, dailyNeurons, msg.contains("not authorized")
+                return new Usage(label, true, false, 0, 0, dailyNeurons, msg.contains("not authorized")
                         ? "API anahtarında \"Account Analytics: Read\" izni yok. Cloudflare panelinden bu izni ekleyin."
                         : "Cloudflare analiz hatası: " + msg, Instant.now());
             }
@@ -102,10 +107,10 @@ public class CloudflareUsageService {
                     neurons += n == null ? 0 : Math.round(((Number) n).doubleValue());
                 }
             }
-            return new Usage(true, true, neurons, requests, dailyNeurons, null, Instant.now());
+            return new Usage(label, true, true, neurons, requests, dailyNeurons, null, Instant.now());
         } catch (RuntimeException e) {
             log.warn("Cloudflare kullanım bilgisi alınamadı: {}", e.toString());
-            return new Usage(true, false, 0, 0, dailyNeurons, "Cloudflare analiz API'sine ulaşılamadı.", Instant.now());
+            return new Usage(label, true, false, 0, 0, dailyNeurons, "Cloudflare analiz API'sine ulaşılamadı.", Instant.now());
         }
     }
 }

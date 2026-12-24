@@ -4,6 +4,7 @@ import com.kidstory.backend.dto.StoryDetailResponse;
 import com.kidstory.backend.dto.StoryOptionsResponse;
 import com.kidstory.backend.dto.StoryReportRequest;
 import com.kidstory.backend.dto.StoryRequest;
+import com.kidstory.backend.dto.StoryShareRequest;
 import com.kidstory.backend.dto.StorySummaryResponse;
 import com.kidstory.backend.dto.StoryTitleRequest;
 import com.kidstory.backend.service.StoryAudioService;
@@ -11,6 +12,8 @@ import com.kidstory.backend.service.StoryImageService;
 import com.kidstory.backend.service.StoryReportService;
 import com.kidstory.backend.service.StoryService;
 import jakarta.validation.Valid;
+import java.time.Duration;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -20,9 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-
-import java.time.Duration;
-import java.util.List;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 /** Mobil API. POST 202 döner: masal arka planda hazırlanır, durum GET ile izlenir. */
 @ApiController
@@ -41,10 +42,26 @@ public class StoryController {
         return service.request(parentId(jwt), request);
     }
 
-    /** Kaydedilmiş masallar; childId verilirse yalnızca o çocuğunkiler (web'deki çocuk sayfasının karşılığı). */
+    /**
+     * Kaydedilmiş masallar, 20'şer (page 0'dan başlar; 20'den az gelirse son sayfadır). childId verilirse yalnızca o çocuğunkiler,
+     * favorites=true ise yalnızca favoriler.
+     */
     @GetMapping
-    List<StorySummaryResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Long childId) {
-        return childId == null ? service.list(parentId(jwt)) : service.listForChild(parentId(jwt), childId);
+    List<StorySummaryResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Long childId,
+                                    @RequestParam(defaultValue = "false") boolean favorites, @RequestParam(defaultValue = "0") int page) {
+        return service.list(parentId(jwt), childId, favorites, page, StoryService.PAGE_SIZE);
+    }
+
+    @GetMapping("/counts")
+    StoryService.Counts counts(@AuthenticationPrincipal Jwt jwt) {
+        return service.counts(parentId(jwt));
+    }
+
+    /** Masalı dosyalarıyla kalıcı olarak siler; kredi iade edilmez. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        service.delete(parentId(jwt), id);
     }
 
     /** "Son üretilen": kaydedilmemiş, süresi dolmamış en yeni masal (liste yalnızca kaydedilenleri döner). Yoksa 204. */
@@ -90,18 +107,19 @@ public class StoryController {
         return service.favorite(parentId(jwt), id, true);
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping("/{id}/favorite")
+    @DeleteMapping("/{id}/favorite")
     StorySummaryResponse unfavorite(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return service.favorite(parentId(jwt), id, false);
     }
 
     /** Reels'te paylaşma isteği (yönetici onayından sonra yayına girer). */
     @PostMapping("/{id}/share")
-    StorySummaryResponse share(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
-        return service.share(parentId(jwt), id);
+    StorySummaryResponse share(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                               @RequestBody(required = false) StoryShareRequest request) {
+        return service.share(parentId(jwt), id, request != null && request.showRealName());
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping("/{id}/share")
+    @DeleteMapping("/{id}/share")
     StorySummaryResponse unshare(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return service.unshare(parentId(jwt), id);
     }

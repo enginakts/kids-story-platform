@@ -228,6 +228,7 @@ class StoryAudioFlowTests {
         mvc.perform(post("/api/v1/stories/" + storyId + "/share").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
         Long adminId = jdbc.queryForObject("SELECT min(id) FROM admins", Long.class);
+        jdbc.update("UPDATE generation_jobs SET status = 'SUCCEEDED' WHERE story_id = ? AND job_type = 'SCENE_IMAGE'", storyId); // resimler tamamlandı
         admin.moderate(adminId, storyId, com.kidstory.backend.entity.StoryModerationReview.Decision.APPROVED, null, "127.0.0.1");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM generation_jobs WHERE story_id = ? AND job_type = 'REEL_AUDIO' AND status = 'QUEUED'",
                 Integer.class, storyId)).isEqualTo(4);

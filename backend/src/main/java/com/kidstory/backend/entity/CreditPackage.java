@@ -18,6 +18,9 @@ public class CreditPackage extends CreatedEntity {
     @Column(name = "story_credits", nullable = false)
     private int storyCredits;
 
+    /** Bu paketi alan hesabın ekleyebileceği en çok çocuk profili. */
+    @Column(name = "max_child_profiles", nullable = false)
+    private int maxChildProfiles = 3;
     @Column(name = "price_kurus", nullable = false)
     private int priceKurus;
 

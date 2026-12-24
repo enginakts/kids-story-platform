@@ -14,7 +14,7 @@ public record AdminForm(
         @NotBlank(message = "E-posta zorunludur") @Email(message = "Geçerli bir e-posta girin") @Size(max = 255) String email,
         @NotBlank(message = "Ad soyad zorunludur") @Size(max = 150) String fullName,
         @NotBlank(message = "Parola zorunludur")
-        @Size(min = 10, max = 72, message = "Parola en az 10 karakter olmalıdır") String password,
+        @Size(min = 10, max = 72, message = "Parola 10-72 karakter olmalıdır") @PasswordBytes String password,
         @NotBlank(message = "Rol seçin") String role) {
 
     public static AdminForm empty() {

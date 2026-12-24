@@ -1,6 +1,17 @@
 package com.kidstory.backend;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.jayway.jsonpath.JsonPath;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -8,20 +19,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Adım 3: e-posta doğrulama, parola sıfırlama, yenileme token'ı ve giriş kilidi. */
 @SpringBootTest
@@ -57,12 +58,107 @@ class AccountFlowTests {
         String access = JsonPath.read(register(email).andReturn().getResponse().getContentAsString(), "$.accessToken");
         String first = mail.lastToken(email, "/verify-email");
 
-        mvc.perform(post("/api/v1/account/verify-email/resend").header("Authorization", "Bearer " + access))
-                .andExpect(status().isAccepted());
+        // Kayıtta gönderildi: 3 dakika dolmadan yenisi istenemez, kalan süre söylenir
+        resend(access).andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("dakika")));
+        ageVerificationMails(email, "4 minutes");
+        resend(access).andExpect(status().isAccepted());
         String second = mail.lastToken(email, "/verify-email");
 
         verifyApi(first).andExpect(status().isBadRequest());
         verifyApi(second).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void verificationMailsAreLimitedPerDay() throws Exception {
+        String email = email();
+        String access = JsonPath.read(register(email).andReturn().getResponse().getContentAsString(), "$.accessToken");
+        for (int i = 0; i < 4; i++) {
+            ageVerificationMails(email, "4 minutes");
+            resend(access).andExpect(status().isAccepted());
+        }
+        ageVerificationMails(email, "4 minutes");
+        resend(access).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("en fazla 5")));
+        assertThat(mail.to(email)).hasSize(5);
+        ageVerificationMails(email, "25 hours");
+        resend(access).andExpect(status().isAccepted());
+    }
+
+    private ResultActions resend(String access) throws Exception {
+        return mvc.perform(post("/api/v1/account/verify-email/resend").header("Authorization", "Bearer " + access));
+    }
+
+    private void ageVerificationMails(String email, String by) {
+        jdbc.update("UPDATE account_tokens SET created_at = created_at - ?::interval WHERE token_type = 'EMAIL_VERIFICATION'"
+                + " AND parent_id = (SELECT id FROM parents WHERE email = ?)", by, email);
+    }
+
+    /** Parola sıfırlanınca web oturumu ve süresi dolmamış erişim belirteci de düşer. */
+    @Test
+    void passwordResetEndsWebSessionAndAccessToken() throws Exception {
+        String email = email();
+        String access = JsonPath.read(register(email).andReturn().getResponse().getContentAsString(), "$.accessToken");
+        MockHttpSession web = new MockHttpSession();
+        mvc.perform(post("/login").session(web).with(csrf()).param("username", email).param("password", PASSWORD));
+        mvc.perform(get("/app/children").session(web)).andExpect(status().isOk());
+
+        mvc.perform(post("/forgot-password").with(csrf()).param("email", email));
+        mvc.perform(post("/reset-password").with(csrf()).param("token", mail.lastToken(email, "/reset-password"))
+                .param("newPassword", "YeniParola456!")).andExpect(redirectedUrl("/login?reset"));
+
+        mvc.perform(get("/app/children").session(web)).andExpect(redirectedUrl("/login?sessionEnded"));
+        mvc.perform(get("/api/v1/account").header("Authorization", "Bearer " + access)).andExpect(status().isUnauthorized());
+        String fresh = JsonPath.read(login(email, "YeniParola456!").andReturn().getResponse().getContentAsString(), "$.accessToken");
+        mvc.perform(get("/api/v1/account").header("Authorization", "Bearer " + fresh)).andExpect(status().isOk());
+    }
+
+    /** Kilitlenen hesabın sahibine haber verilir; e-postadaki bağlantıyla sıfırlama kilidi kaldırır. */
+    @Test
+    void lockedAccountOwnerGetsMailWhoseResetLinkUnlocks() throws Exception {
+        String email = email();
+        register(email);
+        for (int i = 0; i < 5; i++) {
+            login(email, "yanlis").andExpect(status().isUnauthorized());
+        }
+        login(email, PASSWORD).andExpect(status().isTooManyRequests());
+        assertThat(mail.to(email).getLast().subject()).contains("kilitlendi");
+        mvc.perform(post("/reset-password").with(csrf()).param("token", mail.lastToken(email, "/reset-password"))
+                .param("newPassword", "YeniParola456!")).andExpect(redirectedUrl("/login?reset"));
+        login(email, "YeniParola456!").andExpect(status().isOk());
+    }
+
+    /** Açık oturumda parola deneyerek hesabı ele geçirmek de 5 hatada kilitlenir. */
+    @Test
+    void passwordConfirmationIsLockedAfterRepeatedFailures() throws Exception {
+        String email = email();
+        String access = JsonPath.read(register(email).andReturn().getResponse().getContentAsString(), "$.accessToken");
+        for (int i = 0; i < 5; i++) {
+            deleteAccount(access, "yanlis").andExpect(jsonPath("$.errors.password").value("Parola yanlış"));
+        }
+        deleteAccount(access, PASSWORD).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").value(org.hamcrest.Matchers.containsString("15 dakika")));
+        login(email, PASSWORD).andExpect(status().isOk());
+        assertThat(mail.to(email).getLast().subject()).contains("kilitlendi");
+    }
+
+    private ResultActions deleteAccount(String access, String password) throws Exception {
+        return mvc.perform(post("/api/v1/account/delete").header("Authorization", "Bearer " + access)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"confirmWord\":\"SİL\",\"password\":\"%s\"}".formatted(password)));
+    }
+
+    @Test
+    void tooLongEmailAndPasswordAreRejectedWithClearMessage() throws Exception {
+        String body = """
+                {"email":"%s","password":"%s","firstName":"A","lastName":"B","consent":true}""";
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(email(), "ğüşiöç".repeat(8)))) // 48 karakter, 88 bayt
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").value(org.hamcrest.Matchers.containsString("Türkçe harfler")));
+        String label = "a".repeat(60) + ".";
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("a@" + label.repeat(5) + "com", PASSWORD)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.email").exists());
     }
 
     @Test
@@ -111,19 +207,21 @@ class AccountFlowTests {
     }
 
     @Test
-    void refreshTokenRotatesAndReuseRevokesAllSessions() throws Exception {
+    void refreshTokenRotatesAndReuseEndsOnlyThatDevice() throws Exception {
         String email = email();
         String first = JsonPath.read(register(email).andReturn().getResponse().getContentAsString(), "$.refreshToken");
 
         String body = refresh(first).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String second = JsonPath.read(body, "$.refreshToken");
         assertThat(second).isNotEqualTo(first);
+        String otherDevice = JsonPath.read(login(email, PASSWORD).andReturn().getResponse().getContentAsString(), "$.refreshToken");
         assertThat((String) JsonPath.read(body, "$.accessToken")).isNotBlank();
 
         refresh(first).andExpect(status().isBadRequest());
         refresh(second).andExpect(status().isBadRequest());
+        refresh(otherDevice).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE token_hash IS NOT NULL AND revoked_at IS NULL"
-                + " AND parent_id = (SELECT id FROM parents WHERE email = ?)", Integer.class, email)).isZero();
+                + " AND parent_id = (SELECT id FROM parents WHERE email = ?)", Integer.class, email)).isEqualTo(1);
     }
 
     @Test

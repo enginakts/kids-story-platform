@@ -167,6 +167,7 @@ public class StoryImageService {
 
     @Transactional
     public void complete(Prepared prepared, Generated generated) {
+        Story story = stories.lock(prepared.storyId()).orElseThrow();
         GenerationJob job = jobs.findById(prepared.jobId()).orElseThrow();
         StoryScene scene = scenes.findById(prepared.sceneId()).orElseThrow();
         String extension = switch (generated.image().mimeType()) {
@@ -180,8 +181,9 @@ public class StoryImageService {
         scene.setImageUrl(key);
         scene.setGenerationSeed(prepared.seed());
         if (prepared.sceneNumber() == 1) {
-            scene.getStory().setCoverImageUrl(key);
+            story.setCoverImageUrl(key);
         }
+        StoryService.reviewAgain(story); // yönetici bu resmi görmedi: onaylı masal yeniden incelenir
         if (old != null) {
             storage.delete(old);
         }
@@ -215,8 +217,11 @@ public class StoryImageService {
         StoryScene scene = scenes.findByStoryIdOrderBySceneNumberAsc(storyId).stream()
                 .filter(s -> s.getSceneNumber() == sceneNumber && s.getImageUrl() != null)
                 .findFirst().orElseThrow(() -> new NotFoundException("Resim bulunamadı"));
-        Resource resource = storage.load(scene.getImageUrl()).orElseThrow(() -> new NotFoundException("Resim bulunamadı"));
-        String key = scene.getImageUrl();
+        return imageFile(storage, scene.getImageUrl());
+    }
+
+    static ImageFile imageFile(MediaStorage storage, String key) {
+        Resource resource = storage.load(key).orElseThrow(() -> new NotFoundException("Resim bulunamadı"));
         return new ImageFile(resource, key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg");
     }
 

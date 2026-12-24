@@ -93,7 +93,8 @@ class ProfileFlowTests {
                 .andExpect(flash().attributeExists("problem"));
         mvc.perform(post("/app/profile/password").session(session).with(csrf())
                         .param("currentPassword", PASSWORD).param("newPassword", "YeniParola456!"))
-                .andExpect(flash().attributeExists("notice"));
+                .andExpect(redirectedUrl("/login?reset"));
+        assertThat(session.isInvalid()).isTrue();
 
         mvc.perform(post("/login").with(csrf()).param("username", email).param("password", PASSWORD))
                 .andExpect(redirectedUrlPattern("/login?error*"));
@@ -236,16 +237,17 @@ class ProfileFlowTests {
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.cocuklar[0].takmaAd").value("Deniz"));
 
-        // Parola değişince eski yenileme token'ı düşer, yanıttaki yenisi çalışır
+        // Parola değişince bu cihaz dahil bütün oturumlar kapanır
         mvc.perform(post("/api/v1/account/password").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"yanlis\",\"newPassword\":\"YeniParola456!\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.currentPassword").value("Mevcut parola yanlış"));
-        String renewed = mvc.perform(post("/api/v1/account/password").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/account/password").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"%s\",\"newPassword\":\"YeniParola456!\"}".formatted(PASSWORD)))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"%s\"}".formatted((String) JsonPath.read(renewed, "$.refreshToken"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/account").header("Authorization", token)).andExpect(status().isUnauthorized());
+        token = "Bearer " + JsonPath.read(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"YeniParola456!\"}".formatted(email)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.accessToken");
         mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"%s\"}".formatted(oldRefresh)))
                 .andExpect(status().is4xxClientError());

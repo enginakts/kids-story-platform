@@ -16,6 +16,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -43,8 +44,20 @@ class PlatformIntegrationTests {
         Integer tables = jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'""", Integer.class);
-        assertThat(tables).isEqualTo(40); // V11: library_images, V14: ai_usage_events, V23: paket ve sipariş tabloları, V24: billing_contacts, V26: story_reports, V27: story_likes, V30: custom_story_rejections
+        assertThat(tables).isEqualTo(41); // V11: library_images, V14: ai_usage_events, V23: paket ve sipariş tabloları, V24: billing_contacts, V26: story_reports, V27: story_likes, V30: custom_story_rejections, V35: api_key_events
         assertThat(jdbc.queryForObject("SELECT count(*) FROM roles", Integer.class)).isEqualTo(3);
+    }
+
+    @Test
+    void expiredLoginFormReopensTheLoginPageButOtherFormsStayForbidden() throws Exception {
+        for (String page : new String[] {"/login", "/admin/login"}) {
+            mvc.perform(post(page).with(csrf().useInvalidToken()).param("username", "x").param("password", "y"))
+                    .andExpect(redirectedUrl(page + "?expired"));
+            mvc.perform(post(page).param("username", "x").param("password", "y")).andExpect(redirectedUrl(page + "?expired"));
+            mvc.perform(get(page).param("expired", "")).andExpect(status().isOk()).andExpect(content().string(containsString("Sayfanın süresi doldu")));
+        }
+        mvc.perform(post("/admin/logout").with(csrf().useInvalidToken())).andExpect(status().isForbidden());
+        mvc.perform(post("/register").with(csrf().useInvalidToken())).andExpect(status().isForbidden());
     }
 
     @Test
@@ -121,13 +134,20 @@ class PlatformIntegrationTests {
     }
 
     @Test
-    void childCanBeDeactivated() throws Exception {
+    void removedChildProfileIsDeleted() throws Exception {
         String token = token(email());
         Number id = JsonPath.read(createChild(token).andReturn().getResponse().getContentAsString(), "$.id");
         mvc.perform(delete("/api/v1/children/" + id).header("Authorization", bearer(token)))
                 .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM child_profiles WHERE id = ?", Integer.class, id)).isZero();
         mvc.perform(get("/api/v1/children").header("Authorization", bearer(token)))
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void pagesDoNotAllowInlineScripts() throws Exception {
+        mvc.perform(get("/login")).andExpect(result -> assertThat(result.getResponse().getHeader("Content-Security-Policy"))
+                .contains("script-src 'self';"));
     }
 
     @Test
@@ -138,8 +158,8 @@ class PlatformIntegrationTests {
     }
 
     @Test
-    void quickLoginIsNotShownOutsideDevelopment() throws Exception {
-        // Hızlı giriş yalnızca "dev" profilinde vardır; test ve üretimde giriş sayfalarında parola sızmamalı
+    void loginPagesOfferNoReadyAccounts() throws Exception {
+        // Hızlı giriş kaldırıldı: giriş sayfalarında hazır hesap ya da parola bulunmaz
         for (String path : new String[] {"/login", "/admin/login"}) {
             mvc.perform(get(path)).andExpect(status().isOk())
                     .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Hızlı giriş"))))

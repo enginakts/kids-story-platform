@@ -29,10 +29,11 @@ public class AdminParentService {
 
     private final JdbcTemplate jdbc;
     private final ParentRepository parents;
-    private final AdminService admin;
+    private final AdminAuditService audit;
     private final AccountService accounts;
     private final ProfileService profiles;
     private final BillingService billing;
+    private final PaymentOrderService orders;
     private final RefreshTokenService refreshTokens;
     private final LoginAttemptService loginAttempts;
 
@@ -65,7 +66,7 @@ public class AdminParentService {
                 (r, i) -> new Detail(r.getLong("id"), r.getString("first_name"), r.getString("last_name"), r.getString("email"),
                         r.getBoolean("is_email_verified"), r.getBoolean("is_active"), time(r.getTimestamp("created_at")),
                         time(r.getTimestamp("last_login_at")), r.getInt("credits"), r.getInt("interactive"), r.getInt("debt"),
-                        loginAttempts.isLocked("parent", r.getString("email")), r.getLong("sessions")),
+                        loginAttempts.isLocked(LoginAttemptService.PARENT, r.getString("email")), r.getLong("sessions")),
                 parentId).stream().findFirst().orElseThrow(() -> new NotFoundException("Ebeveyn bulunamadı"));
     }
 
@@ -81,7 +82,7 @@ public class AdminParentService {
     @Transactional(readOnly = true)
     public List<StoryRow> stories(long parentId, int limit) {
         return jdbc.query("""
-                        SELECT s.id, s.title, s.status, s.moderation_status, c.name AS child_name, s.created_at, s.published_at
+                        SELECT s.id, s.title, s.status, s.moderation_status, coalesce(c.name, s.child_name) AS child_name, s.created_at, s.published_at
                         FROM stories s LEFT JOIN child_profiles c ON c.id = s.child_id
                         WHERE s.parent_id = ? ORDER BY s.created_at DESC LIMIT ?""",
                 (r, i) -> new StoryRow(r.getLong("id"), r.getString("title"), r.getString("status"), r.getString("moderation_status"),
@@ -98,13 +99,22 @@ public class AdminParentService {
                 (r, i) -> new CreditRow(r.getString(1), r.getInt(2), r.getString(3), time(r.getTimestamp(4))), parentId, limit);
     }
 
+    public record PurchaseRow(String name, int credits, String amount, String status, String orderNo, LocalDateTime at) {}
+
+    /** Satın alınan paketler ve sonuçlanmamış siparişler, en yeni başta. */
     @Transactional(readOnly = true)
-    public List<AdminService.AuditRow> audits(long parentId, int limit) {
+    public List<PurchaseRow> purchases(long parentId) {
+        return orders.history(parentId).stream().map(o -> new PurchaseRow(o.packageName(), o.storyCredits(), o.amount(), o.statusLabel(),
+                o.orderNo(), LocalDateTime.ofInstant(o.createdAt(), ISTANBUL))).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminAuditService.AuditRow> audits(long parentId, int limit) {
         return jdbc.query("""
                         SELECT a.username, l.action, l.target_entity, l.target_id, l.details, l.created_at
                         FROM admin_audit_logs l JOIN admins a ON a.id = l.admin_id
                         WHERE l.target_entity = 'parent' AND l.target_id = ? ORDER BY l.created_at DESC LIMIT ?""",
-                (r, i) -> new AdminService.AuditRow(r.getString(1), r.getString(2), r.getString(3), (Long) r.getObject(4),
+                (r, i) -> new AdminAuditService.AuditRow(r.getString(1), r.getString(2), r.getString(3), (Long) r.getObject(4),
                         r.getString(5), time(r.getTimestamp(6))), parentId, limit);
     }
 
@@ -118,7 +128,7 @@ public class AdminParentService {
             throw new ConflictException("E-posta zaten doğrulanmış");
         }
         parent.setEmailVerified(true);
-        admin.audit(adminId, "PARENT_EMAIL_VERIFIED", "parent", parentId, parent.getEmail() + " (elle doğrulandı)", ip);
+        audit.record(adminId, "PARENT_EMAIL_VERIFIED", "parent", parentId, parent.getEmail() + " (elle doğrulandı)", ip);
     }
 
     /** Doğrulama bağlantısını yeniden gönderir; eski bağlantılar geçersiz olur. */
@@ -129,7 +139,7 @@ public class AdminParentService {
             throw new ConflictException("E-posta zaten doğrulanmış");
         }
         accounts.sendVerification(parentId);
-        admin.audit(adminId, "PARENT_VERIFICATION_SENT", "parent", parentId, parent.getEmail(), ip);
+        audit.record(adminId, "PARENT_VERIFICATION_SENT", "parent", parentId, parent.getEmail(), ip);
     }
 
     /** Parola sıfırlama bağlantısı gönderir. Yönetici parolayı görmez ve belirlemez. */
@@ -137,23 +147,23 @@ public class AdminParentService {
     public void sendPasswordReset(long adminId, long parentId, String ip) {
         Parent parent = parent(parentId);
         accounts.sendPasswordResetFor(parentId);
-        admin.audit(adminId, "PARENT_PASSWORD_RESET_SENT", "parent", parentId, parent.getEmail(), ip);
+        audit.record(adminId, "PARENT_PASSWORD_RESET_SENT", "parent", parentId, parent.getEmail(), ip);
     }
 
     /** Art arda hatalı girişten doğan geçici giriş kilidini kaldırır. */
     @Transactional
     public void unlockLogin(long adminId, long parentId, String ip) {
         Parent parent = parent(parentId);
-        loginAttempts.reset("parent", parent.getEmail());
-        admin.audit(adminId, "PARENT_LOGIN_UNLOCKED", "parent", parentId, parent.getEmail(), ip);
+        loginAttempts.resetParent(parent.getEmail());
+        audit.record(adminId, "PARENT_LOGIN_UNLOCKED", "parent", parentId, parent.getEmail(), ip);
     }
 
-    /** Bütün mobil oturumları kapatır (telefon kaybolduysa ya da hesap ele geçirildiyse). Ebeveyn yeniden giriş yapar. */
+    /** Bütün web ve mobil oturumları kapatır (telefon kaybolduysa ya da hesap ele geçirildiyse). Ebeveyn yeniden giriş yapar. */
     @Transactional
     public void signOutEverywhere(long adminId, long parentId, String ip) {
         Parent parent = parent(parentId);
         refreshTokens.revokeAll(parentId);
-        admin.audit(adminId, "PARENT_SESSIONS_REVOKED", "parent", parentId, parent.getEmail(), ip);
+        audit.record(adminId, "PARENT_SESSIONS_REVOKED", "parent", parentId, parent.getEmail(), ip);
     }
 
     /** Masal kredisi düşer; bakiye eksiye inmez. Gerekçe zorunludur ve cüzdan geçmişine yazılır. */
@@ -169,7 +179,7 @@ public class AdminParentService {
         why = why.substring(0, Math.min(200, why.length()));
         parent(parentId);
         billing.removeStoryCredits(parentId, amount, "Yönetici tarafından düşüldü: " + why);
-        admin.audit(adminId, "PARENT_CREDITS_REMOVED", "parent", parentId, "-" + amount + " masal kredisi (" + why + ")", ip);
+        audit.record(adminId, "PARENT_CREDITS_REMOVED", "parent", parentId, "-" + amount + " masal kredisi (" + why + ")", ip);
     }
 
     // ---------- Kalıcı silme (yalnızca süper yönetici) ----------
@@ -186,7 +196,7 @@ public class AdminParentService {
             throw new FieldValidationException("confirmEmail", "Onay için hesabın e-posta adresini aynen yazın");
         }
         profiles.purge(parentId);
-        admin.audit(adminId, "PARENT_DELETED", "parent", parentId, "[silinmiş hesap] yönetici tarafından silindi", ip);
+        audit.record(adminId, "PARENT_DELETED", "parent", parentId, "[silinmiş hesap] yönetici tarafından silindi", ip);
     }
 
     private Parent parent(long parentId) {

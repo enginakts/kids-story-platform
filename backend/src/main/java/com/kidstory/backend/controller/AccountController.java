@@ -2,16 +2,12 @@ package com.kidstory.backend.controller;
 
 import com.kidstory.backend.dto.AccountRequests;
 import com.kidstory.backend.dto.AccountResponse;
-import com.kidstory.backend.dto.AuthResponse;
 import com.kidstory.backend.dto.BillingContactDto;
 import com.kidstory.backend.entity.CreditWallet;
-import com.kidstory.backend.entity.Role;
-import com.kidstory.backend.security.JwtTokenProvider;
 import com.kidstory.backend.service.AccountService;
 import com.kidstory.backend.service.BillingContactService;
 import com.kidstory.backend.service.BillingService;
 import com.kidstory.backend.service.ProfileService;
-import com.kidstory.backend.service.RefreshTokenService;
 import com.kidstory.backend.service.StoryService;
 import com.kidstory.backend.service.payment.CheckoutService;
 import lombok.RequiredArgsConstructor;
@@ -43,8 +39,6 @@ public class AccountController {
     private final BillingService billing;
     private final BillingContactService contacts;
     private final CheckoutService checkout;
-    private final RefreshTokenService refreshTokens;
-    private final JwtTokenProvider tokens;
 
     @GetMapping
     AccountResponse get(@AuthenticationPrincipal Jwt jwt) {
@@ -79,12 +73,11 @@ public class AccountController {
         contacts.delete(parentId(jwt));
     }
 
-    /** Parola değişince bütün mobil oturumlar kapanır; bu cihaz yanıttaki yeni token'larla oturumda kalır. */
+    /** Parola değişince bu cihaz dahil bütün oturumlar kapanır; istemci yeni parolayla yeniden giriş yapar. */
     @PostMapping("/password")
-    AuthResponse changePassword(@AuthenticationPrincipal Jwt jwt, @RequestBody AccountRequests.Password request) {
-        Long id = parentId(jwt);
-        profile.changePassword(id, request.currentPassword(), request.newPassword());
-        return new AuthResponse(tokens.issue(id, Role.PARENT), "Bearer", tokens.expirationSeconds(), refreshTokens.issue(id));
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(@AuthenticationPrincipal Jwt jwt, @RequestBody AccountRequests.Password request) {
+        profile.changePassword(parentId(jwt), request.currentPassword(), request.newPassword());
     }
 
     /** KVKK: hesap verileri JSON olarak (görseller ve sesler dahil değil). */
@@ -103,7 +96,7 @@ public class AccountController {
     @PostMapping("/verify-email/resend")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void resendVerification(@AuthenticationPrincipal Jwt jwt) {
-        accounts.sendVerification(parentId(jwt));
+        accounts.resendVerification(parentId(jwt));
     }
 
     private Long parentId(Jwt jwt) {

@@ -1,11 +1,4 @@
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -33,25 +26,14 @@ import {
   X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApiError, errorMessage } from '../../api/client';
+import { errorMessage } from '../../api/client';
 import {
-  discardStory,
-  setFavorite,
-  setShared,
-  renameStory,
-  REPORT_NOTE_MAX,
-  REPORT_REASONS,
-  reportStory,
   requestAudio,
   requestImages,
-  saveStory,
-  STORY_TITLE_MAX,
-  type MediaProgress,
-  type ReportReason,
+  setFavorite,
   type StoryDetail,
   type StoryScene,
 } from '../../api/stories';
-import AuthImage from '../../components/AuthImage';
 import Button from '../../components/Button';
 import Checkbox from '../../components/Checkbox';
 import ChoiceChips from '../../components/ChoiceChips';
@@ -59,18 +41,18 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import EmptyState from '../../components/EmptyState';
 import FormError from '../../components/FormError';
 import Screen from '../../components/Screen';
-import TextField from '../../components/TextField';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import ScenePlayer from '../../media/ScenePlayer';
 import type { RootStackParamList } from '../../navigation/types';
+import { colors, night as nightColors, spacing, type } from '../../theme';
 import {
-  colors,
-  night as nightColors,
-  radius,
-  spacing,
-  touch,
-  type,
-} from '../../theme';
+  DiscardDialog,
+  ReportDialog,
+  SaveDialog,
+  ShareDialog,
+  UnshareDialog,
+} from './ReaderDialogs';
+import { IconButton, MediaNote, Page, ScenePage } from './ReaderParts';
 import { wordAt, type WordRange } from './reading';
 import { isPending, useStory } from './useStory';
 
@@ -88,13 +70,18 @@ const SLEEP_OPTIONS = [
 /** Sahne bitince sayfa çevrilmeden önceki kısa nefes. */
 const TURN_DELAY_MS = 700;
 
+type DialogKind =
+  | 'save'
+  | 'discard'
+  | 'report'
+  | 'settings'
+  | 'share'
+  | 'unshare';
+
 const unfinished = (d: StoryDetail) =>
   isPending(d.story) ||
   d.audio.status === 'PREPARING' ||
   d.images.status === 'PREPARING';
-
-const canRequest = (p: MediaProgress) =>
-  p.status === 'NONE' || p.status === 'PARTIAL' || p.status === 'FAILED';
 
 export default function StoryReaderScreen({ navigation, route }: Props) {
   const { storyId } = route.params;
@@ -162,26 +149,11 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
   const [word, setWord] = useState<WordRange | null>(null);
   const [auto, setAuto] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<
-    'save' | 'discard' | 'report' | 'settings' | 'share' | 'unshare' | null
-  >(null);
-  const [shareBusy, setShareBusy] = useState(false);
-  const [shareError, setShareError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
   const shareStatus = story.shareStatus ?? 'NONE';
-  const changeShare = async (on: boolean) => {
-    setShareBusy(true);
-    setShareError(null);
-    try {
-      // Kaydedilmemiş masal paylaşılamaz: önce mevcut adıyla kütüphaneye kaydedilir
-      if (on && !story.saved) await saveStory(story.id, story.title);
-      await setShared(story.id, on);
-      setDialog(null);
-      reload();
-    } catch (e) {
-      setShareError(errorMessage(e));
-    } finally {
-      setShareBusy(false);
-    }
+  const closeAndReload = () => {
+    setDialog(null);
+    reload();
   };
   const [night, setNight] = useState(readerPrefs.night);
   const [sleepMinutes, setSleepMinutes] = useState(readerPrefs.sleepMinutes);
@@ -333,9 +305,7 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
     }
   };
 
-  const openDialog = (
-    kind: 'save' | 'discard' | 'report' | 'settings' | 'share' | 'unshare',
-  ) => {
+  const openDialog = (kind: DialogKind) => {
     setPlaying(false);
     clearTimeout(turn.current);
     setDialog(kind);
@@ -502,11 +472,20 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
                       ) : null}
                     </View>
                   )}
+                  {/* Paylaşılan masalın adı kilitlidir: onaylanan ad değişmez */}
+                  {shareStatus === 'NONE' || shareStatus === 'REJECTED' ? (
+                    <Button
+                      variant="text"
+                      inverse={night}
+                      title="Başlığı değiştir"
+                      onPress={() => openDialog('save')}
+                    />
+                  ) : null}
                   <Button
                     variant="text"
                     inverse={night}
-                    title="Başlığı değiştir"
-                    onPress={() => openDialog('save')}
+                    title="Bu masalı sil"
+                    onPress={() => openDialog('discard')}
                   />
                 </>
               ) : (
@@ -703,54 +682,23 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
         <SaveDialog
           detail={detail}
           onClose={() => setDialog(null)}
-          onSaved={() => {
-            setDialog(null);
-            reload();
-          }}
+          onSaved={closeAndReload}
         />
       ) : null}
       {dialog === 'share' ? (
-        <ConfirmDialog
-          visible
-          variant="primary"
-          title="Keşfet'te paylaşılsın mı?"
-          text={
-            (story.saved ? '' : 'Masal önce kütüphanenize kaydedilir. ') +
-            'Masal, ekibimiz onayladıktan sonra Keşfet\'te diğer ailelere görünür. Sizin adınız gösterilmez; çocuğunuzun adı masalda "Minik" olarak yazılır ve adını okuyan seslendirme paylaşılmaz. Paylaşımı istediğiniz zaman kaldırabilirsiniz.'
-          }
-          confirmLabel="Paylaş"
-          loading={shareBusy}
-          error={shareError}
-          onConfirm={() => changeShare(true)}
-          onCancel={() => {
-            setShareError(null);
-            setDialog(null);
-          }}
+        <ShareDialog
+          story={story}
+          namesChild={!!detail.recipe?.includeChild}
+          onClose={() => setDialog(null)}
+          onDone={closeAndReload}
         />
       ) : null}
       {dialog === 'unshare' ? (
-        <ConfirmDialog
-          visible
-          title={
-            shareStatus === 'PUBLISHED'
-              ? "Bu masal Keşfet'te yayında"
-              : 'Paylaşım onay bekliyor'
-          }
-          text={
-            shareStatus === 'PUBLISHED'
-              ? "Diğer aileler bu masalı Keşfet'te okuyabiliyor. Paylaşımı kaldırırsanız masal Keşfet'ten hemen kalkar ve beğenileri silinir; sizin kütüphanenizde kalır."
-              : "Ekibimiz onayladığında masal Keşfet'te diğer ailelere görünecek. İsterseniz paylaşım isteğini geri alabilirsiniz."
-          }
-          confirmLabel={
-            shareStatus === 'PUBLISHED' ? 'Paylaşımı kaldır' : 'Geri al'
-          }
-          loading={shareBusy}
-          error={shareError}
-          onConfirm={() => changeShare(false)}
-          onCancel={() => {
-            setShareError(null);
-            setDialog(null);
-          }}
+        <UnshareDialog
+          story={story}
+          namesChild={!!detail.recipe?.includeChild}
+          onClose={() => setDialog(null)}
+          onDone={closeAndReload}
         />
       ) : null}
       {dialog === 'settings' ? (
@@ -791,7 +739,7 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
       ) : null}
       {dialog === 'discard' ? (
         <DiscardDialog
-          storyId={story.id}
+          story={story}
           onClose={() => setDialog(null)}
           onDiscarded={() => {
             setDialog(null);
@@ -800,345 +748,6 @@ function Reader({ detail, reload, navigation }: ReaderProps) {
         />
       ) : null}
     </View>
-  );
-}
-
-/** Ekranda olmayan sayfalar ekran okuyucuya kapalıdır. */
-function Page({
-  width,
-  height,
-  current,
-  children,
-}: {
-  width: number;
-  /** Görünen alanın yüksekliği: uzun metin sayfanın içinde kayar. */
-  height: number | undefined;
-  current: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <View
-      style={{ width, height }}
-      accessibilityElementsHidden={!current}
-      importantForAccessibility={current ? 'auto' : 'no-hide-descendants'}
-      aria-hidden={!current}
-    >
-      {children}
-    </View>
-  );
-}
-
-type ScenePageProps = {
-  scene: StoryScene;
-  wide: boolean;
-  /** Yalnızca açık ve komşu sahnelerin resmi indirilir. */
-  near: boolean;
-  preparing: boolean;
-  word: WordRange | null;
-  night: boolean;
-};
-
-const ScenePage = memo(
-  ({ scene, wide, near, preparing, word, night }: ScenePageProps) => {
-    const { text } = scene;
-    return (
-      <View style={[styles.scene, wide && styles.sceneWide]}>
-        <View
-          style={[styles.art, wide && styles.artWide, night && styles.artNight]}
-        >
-          <AuthImage
-            path={near ? scene.imageUrl : null}
-            label={`Sahne ${scene.sceneNumber} resmi`}
-            fallback={
-              <Text style={[styles.artNote, night && styles.mutedNight]}>
-                {scene.imageUrl
-                  ? ''
-                  : preparing
-                  ? 'Resim çiziliyor…'
-                  : 'Bu sahnenin resmi yok.'}
-              </Text>
-            }
-          />
-        </View>
-        <ScrollView
-          style={styles.textBox}
-          contentContainerStyle={styles.textContent}
-        >
-          <Text style={[styles.text, night && styles.textNight]}>
-            {word ? (
-              <>
-                {text.slice(0, word.start)}
-                <Text style={[styles.word, night && styles.wordNight]}>
-                  {text.slice(word.start, word.end)}
-                </Text>
-                <Text style={[styles.unread, night && styles.mutedNight]}>
-                  {text.slice(word.end)}
-                </Text>
-              </>
-            ) : (
-              text
-            )}
-          </Text>
-        </ScrollView>
-      </View>
-    );
-  },
-);
-ScenePage.displayName = 'ScenePage';
-
-type MediaNoteProps = {
-  progress: MediaProgress;
-  preparing: string;
-  failed: string;
-  action: string;
-  onPress: () => Promise<void>;
-  inverse?: boolean;
-};
-
-/** Ses ya da resimler hazır değilken durum ve yeniden deneme; hepsi hazırsa görünmez. */
-function MediaNote({
-  progress,
-  preparing,
-  failed,
-  action,
-  onPress,
-  inverse = false,
-}: MediaNoteProps) {
-  const [busy, setBusy] = useState(false);
-  if (progress.status === 'READY') return null;
-  const retry = canRequest(progress);
-  return (
-    <View style={styles.note}>
-      <Text
-        style={[styles.noteText, inverse && styles.mutedNight]}
-        accessibilityLiveRegion="polite"
-      >
-        {retry ? failed : preparing}
-      </Text>
-      {retry ? (
-        <Button
-          variant="text"
-          inverse={inverse}
-          title={action}
-          loading={busy}
-          onPress={async () => {
-            setBusy(true);
-            await onPress();
-            setBusy(false);
-          }}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-type SaveProps = {
-  detail: StoryDetail;
-  onClose: () => void;
-  onSaved: () => void;
-};
-
-function SaveDialog({ detail: { story }, onClose, onSaved }: SaveProps) {
-  const [title, setTitle] = useState(story.title);
-  const [busy, setBusy] = useState(false);
-  const [titleError, setTitleError] = useState<string>();
-  const [error, setError] = useState<string | null>(null);
-
-  const save = async () => {
-    if (!title.trim()) {
-      setTitleError('Masalın adını yazın');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    setTitleError(undefined);
-    try {
-      if (story.saved) await renameStory(story.id, title.trim());
-      else await saveStory(story.id, title.trim());
-      onSaved();
-    } catch (e) {
-      const field = e instanceof ApiError ? e.fieldErrors.title : undefined;
-      if (field) setTitleError(field);
-      else setError(errorMessage(e));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <ConfirmDialog
-      visible
-      variant="primary"
-      title={story.saved ? 'Başlığı değiştir' : 'Masalı kaydet'}
-      text={
-        story.saved
-          ? 'Masalın yeni adını yazın.'
-          : 'İsterseniz masalın adını değiştirin.'
-      }
-      confirmLabel="Kaydet"
-      loading={busy}
-      error={error}
-      onConfirm={save}
-      onCancel={onClose}
-    >
-      <TextField
-        label="Masalın adı"
-        value={title}
-        onChangeText={setTitle}
-        maxLength={STORY_TITLE_MAX}
-        error={titleError}
-        returnKeyType="done"
-      />
-    </ConfirmDialog>
-  );
-}
-
-type DiscardProps = {
-  storyId: number;
-  onClose: () => void;
-  onDiscarded: () => void;
-};
-
-function DiscardDialog({ storyId, onClose, onDiscarded }: DiscardProps) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const discard = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await discardStory(storyId);
-      onDiscarded();
-    } catch (e) {
-      setError(errorMessage(e));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <ConfirmDialog
-      visible
-      title="Masal silinsin mi?"
-      text="Masal, resimleri ve sesiyle birlikte kalıcı olarak silinir. Harcanan kredi iade edilmez."
-      confirmLabel="Masalı sil"
-      loading={busy}
-      error={error}
-      onConfirm={discard}
-      onCancel={onClose}
-    />
-  );
-}
-
-/** Play politikası: yapay zekânın ürettiği içerik uygulama içinden bildirilebilmeli. */
-export function ReportDialog({
-  storyId,
-  onClose,
-}: {
-  storyId: number;
-  onClose: () => void;
-}) {
-  const [reason, setReason] = useState<ReportReason | null>(null);
-  const [note, setNote] = useState('');
-  const [reasonError, setReasonError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
-
-  const send = async () => {
-    if (!reason) {
-      setReasonError('Lütfen bir neden seçin');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await reportStory(storyId, reason, note);
-      setSent(true);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (sent) {
-    return (
-      <ConfirmDialog
-        visible
-        variant="primary"
-        title="Teşekkürler"
-        text="Bildiriminiz ekibimize ulaştı. Masal incelenecek; uygun bulunmazsa kaldırılır."
-        confirmLabel="Tamam"
-        cancellable={false}
-        onConfirm={onClose}
-        onCancel={onClose}
-      />
-    );
-  }
-
-  return (
-    <ConfirmDialog
-      visible
-      variant="primary"
-      title="Bu masalı bildir"
-      text="Masalda çocuğunuza uygun olmayan bir şey mi gördünüz? Ekibimiz inceler."
-      confirmLabel="Bildir"
-      loading={busy}
-      error={error}
-      onConfirm={send}
-      onCancel={onClose}
-    >
-      <ChoiceChips
-        label="Neden"
-        options={REPORT_REASONS}
-        value={reason}
-        onChange={r => {
-          setReason(r);
-          setReasonError(undefined);
-        }}
-        error={reasonError}
-      />
-      <TextField
-        label="Not (isteğe bağlı)"
-        value={note}
-        onChangeText={setNote}
-        maxLength={REPORT_NOTE_MAX}
-        multiline
-      />
-    </ConfirmDialog>
-  );
-}
-
-type IconButtonProps = {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  /** Aç/kapa düğmesi (ör. favori): ekran okuyucuya seçili olup olmadığı söylenir. */
-  selected?: boolean;
-  children: ReactNode;
-};
-
-function IconButton({
-  label,
-  onPress,
-  disabled = false,
-  selected,
-  children,
-}: IconButtonProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled, selected }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.icon,
-        pressed && styles.iconPressed,
-        disabled && styles.off,
-      ]}
-    >
-      {children}
-    </Pressable>
   );
 }
 
@@ -1151,10 +760,6 @@ const styles = StyleSheet.create({
     backgroundColor: nightColors.surface,
     borderTopColor: nightColors.hairline,
   },
-  artNight: { backgroundColor: nightColors.surface },
-  textNight: { color: nightColors.ink },
-  mutedNight: { color: nightColors.inkMuted },
-  wordNight: { color: nightColors.background },
   dotCurrentNight: { backgroundColor: nightColors.ink },
   center: { justifyContent: 'center' },
   actions: { gap: spacing.sm },
@@ -1167,49 +772,8 @@ const styles = StyleSheet.create({
   heading: { flex: 1, alignItems: 'center' },
   title: { ...type.bodyStrong, color: colors.ink },
   counter: { ...type.caption, color: colors.inkMuted },
-  icon: {
-    width: touch.min,
-    height: touch.min,
-    borderRadius: touch.min / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconPressed: { backgroundColor: colors.surfaceMuted },
   off: { opacity: 0.35 },
   pager: { flex: 1, minHeight: 0 },
-  scene: {
-    flex: 1,
-    minHeight: 0,
-    width: '100%',
-    maxWidth: 720,
-    alignSelf: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    gap: spacing.md,
-  },
-  sceneWide: { flexDirection: 'row', maxWidth: 1100 },
-  art: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    maxHeight: '55%',
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceMuted,
-  },
-  artWide: {
-    flex: 1,
-    aspectRatio: undefined,
-    height: '100%',
-    maxHeight: '100%',
-  },
-  artNote: { ...type.body, color: colors.inkMuted },
-  textBox: { flex: 1, minHeight: 0 },
-  textContent: { paddingBottom: spacing.md },
-  text: { ...type.body, fontSize: 20, lineHeight: 32, color: colors.ink },
-  word: { backgroundColor: colors.accentSoft },
-  unread: { color: colors.inkMuted },
   end: {
     flexGrow: 1,
     alignItems: 'center',
@@ -1240,12 +804,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   autoCompact: { width: 200 },
-  note: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
   noteText: { ...type.caption, color: colors.inkMuted },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },

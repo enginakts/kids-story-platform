@@ -32,7 +32,7 @@ public class CharacterService {
     private final CharacterBibleRepository characters;
     private final LocationBibleRepository locations;
     private final ContentFilterService contentFilter;
-    private final AdminService admin;
+    private final AdminAuditService audit;
     private final JdbcTemplate jdbc;
     private final LibraryImageService images;
 
@@ -104,7 +104,7 @@ public class CharacterService {
         }
         characters.save(c);
         images.update(LibraryImageService.Kind.CHARACTER, c.getId(), pictures, List.of(), true);
-        admin.audit(adminId, "CHARACTER_CREATED", "character", c.getId(),
+        audit.record(adminId, "CHARACTER_CREATED", "character", c.getId(),
                 c.getName() + " (" + c.getSpecies() + ", " + pictures.images().size() + " örnek resim)", ip);
         return CharacterResponse.from(c);
     }
@@ -122,7 +122,7 @@ public class CharacterService {
             c.setReferenceImageUrl(null);
             c.setBaseSeed(null);
         }
-        admin.audit(adminId, "CHARACTER_UPDATED", "character", id, c.getName(), ip);
+        audit.record(adminId, "CHARACTER_UPDATED", "character", id, c.getName(), ip);
         return CharacterResponse.from(c);
     }
 
@@ -131,7 +131,7 @@ public class CharacterService {
     public void setCharacterActive(long adminId, long id, boolean active, String ip) {
         CharacterBible c = systemCharacter(id);
         c.setActive(active);
-        admin.audit(adminId, active ? "CHARACTER_ACTIVATED" : "CHARACTER_DEACTIVATED", "character", id, c.getName(), ip);
+        audit.record(adminId, active ? "CHARACTER_ACTIVATED" : "CHARACTER_DEACTIVATED", "character", id, c.getName(), ip);
     }
 
     private CharacterBible systemCharacter(long id) {
@@ -205,7 +205,7 @@ public class CharacterService {
         }
         locations.save(l);
         images.update(LibraryImageService.Kind.LOCATION, l.getId(), pictures, List.of(), true);
-        admin.audit(adminId, "LOCATION_CREATED", "location", l.getId(), l.getName() + " (" + pictures.images().size() + " örnek resim)", ip);
+        audit.record(adminId, "LOCATION_CREATED", "location", l.getId(), l.getName() + " (" + pictures.images().size() + " örnek resim)", ip);
         return l.getId();
     }
 
@@ -216,14 +216,14 @@ public class CharacterService {
         apply(l, form);
         boolean hadImages = !images.ids(LibraryImageService.Kind.LOCATION, id).isEmpty();
         images.update(LibraryImageService.Kind.LOCATION, id, added, removeImageIds, hadImages);
-        admin.audit(adminId, "LOCATION_UPDATED", "location", id, l.getName(), ip);
+        audit.record(adminId, "LOCATION_UPDATED", "location", id, l.getName(), ip);
     }
 
     @Transactional
     public void setLocationActive(long adminId, long id, boolean active, String ip) {
         LocationBible l = systemLocation(id);
         l.setActive(active);
-        admin.audit(adminId, active ? "LOCATION_ACTIVATED" : "LOCATION_DEACTIVATED", "location", id, l.getName(), ip);
+        audit.record(adminId, active ? "LOCATION_ACTIVATED" : "LOCATION_DEACTIVATED", "location", id, l.getName(), ip);
     }
 
     private LocationBible systemLocation(long id) {

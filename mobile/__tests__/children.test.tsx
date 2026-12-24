@@ -73,11 +73,12 @@ const shown = (tree: Renderer) =>
 
 function form(child?: Child) {
   const goBack = jest.fn();
+  const replace = jest.fn();
   const props = {
-    navigation: { goBack },
+    navigation: { goBack, replace },
     route: { params: child ? { child } : undefined },
   } as unknown as React.ComponentProps<typeof ChildFormScreen>;
-  return { goBack, element: <ChildFormScreen {...props} /> };
+  return { goBack, replace, element: <ChildFormScreen {...props} /> };
 }
 
 test('liste: profiller gelir, karta basınca çocuğun masalları açılır', async () => {
@@ -162,6 +163,21 @@ test('ekleme: zorunlu alanlar denetlenir, geçerli form gönderilir', async () =
     bedtimeHour: '20:30',
   });
   expect(goBack).toHaveBeenCalled();
+});
+
+test('ekleme: plan sınırı dolduysa krediler ekranı nedeniyle açılır', async () => {
+  const { goBack, replace, element } = form();
+  const tree = await render(element);
+  fetchMock.mockResolvedValue(
+    reply(409, { detail: 'Planınızda 2 çocuk var.', code: 'PLAN_LIMIT' }),
+  );
+  await type(tree, 'Takma ad', 'Ada');
+  await press(tree, 'Yaş: 5');
+  await press(tree, 'Ekle');
+  expect(replace).toHaveBeenCalledWith('Credits', {
+    notice: 'Planınızda 2 çocuk var.',
+  });
+  expect(goBack).not.toHaveBeenCalled();
 });
 
 test('düzenleme: sunucunun alan hatası gösterilir; cinsiyet ve özel saat korunur', async () => {

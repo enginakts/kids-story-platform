@@ -17,16 +17,22 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtTokenProvider {
 
+    /** Belirtecin verildiği andaki oturum sürümü; parola değişince eski belirteçler geçersiz olur. */
+    static final String SESSION_CLAIM = "sv";
+
     private final JwtEncoder encoder;
+    private final AccountActivityService activity;
 
     @Value("${app.jwt.expiration-seconds}")
     private long expirationSeconds;
 
     public String issue(Long parentId, String role) {
         Instant now = Instant.now();
+        Integer session = activity.activeParentSession(parentId);
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(parentId.toString())
                 .claim("roles", List.of(role))
+                .claim(SESSION_CLAIM, session == null ? 0 : session)
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(expirationSeconds))
                 .build();

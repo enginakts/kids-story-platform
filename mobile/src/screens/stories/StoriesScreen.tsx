@@ -12,10 +12,10 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BookOpen, CloudOff, Heart } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { errorMessage } from '../../api/client';
 import {
   getLatestUnsaved,
-  listStories,
+  getStoryCounts,
+  type StoryCounts,
   type StorySummary,
 } from '../../api/stories';
 import { useBottomNavHeight } from '../../components/BottomNav';
@@ -26,34 +26,31 @@ import ScreenHeader from '../../components/ScreenHeader';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, radius, spacing, touch, type } from '../../theme';
 import { LatestStory, StoryRow } from './StoryCards';
+import { usePagedStories } from './usePagedStories';
 
 export default function StoriesScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const navHeight = useBottomNavHeight();
-  const [stories, setStories] = useState<StorySummary[] | null>(null);
+  const list = usePagedStories();
+  const { stories, error, load: loadList } = list;
+  const [counts, setCounts] = useState<StoryCounts | null>(null);
   const [latest, setLatest] = useState<StorySummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const favoriteCount = stories?.filter(s => s.favorite).length ?? 0;
-  const showFavorites = onlyFavorites && favoriteCount > 0;
-  const visible = showFavorites ? stories?.filter(s => s.favorite) : stories;
+  const favoriteCount = counts?.favorites ?? 0;
 
   const load = useCallback(async () => {
-    try {
-      const [saved, unsaved] = await Promise.all([
-        listStories(),
-        getLatestUnsaved(),
-      ]);
-      setStories(saved);
-      setLatest(unsaved ?? null);
-      setError(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }, []);
+    // Sayılar ve son üretilen masal yan bilgidir; alınamazsa liste yine gösterilir
+    await Promise.all([
+      loadList(),
+      getStoryCounts().then(setCounts, () => {}),
+      getLatestUnsaved().then(
+        s => setLatest(s ?? null),
+        () => {},
+      ),
+    ]);
+  }, [loadList]);
 
   // Okuyucudan dönünce kaydedilen ya da silinen masal listeye yansısın
   useFocusEffect(
@@ -76,8 +73,8 @@ export default function StoriesScreen() {
       <ScreenHeader
         title="Masallarım"
         subtitle={
-          stories?.length
-            ? `${stories.length} kayıtlı masal`
+          counts?.saved
+            ? `${counts.saved} kayıtlı masal`
             : 'Kaydettiğiniz masallar burada durur.'
         }
       />
@@ -89,17 +86,17 @@ export default function StoriesScreen() {
           accessibilityLabel="Masal listesi"
         >
           {[
-            { on: false, label: `Tümü (${stories?.length ?? 0})` },
+            { on: false, label: `Tümü (${counts?.saved ?? 0})` },
             { on: true, label: `Favoriler (${favoriteCount})` },
           ].map(f => {
-            const selected = showFavorites === f.on;
+            const selected = list.favorites === f.on;
             return (
               <Pressable
                 key={f.label}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 aria-selected={selected}
-                onPress={() => setOnlyFavorites(f.on)}
+                onPress={() => list.showFavorites(f.on)}
                 style={[styles.filter, selected && styles.filterOn]}
               >
                 {f.on ? (
@@ -162,11 +159,21 @@ export default function StoriesScreen() {
           paddingBottom: navHeight + spacing.lg,
         },
       ]}
-      data={visible ?? []}
+      data={stories ?? []}
       keyExtractor={s => String(s.id)}
       renderItem={({ item }) => <StoryRow story={item} onOpen={open} />}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
+      onEndReached={list.loadMore}
+      onEndReachedThreshold={0.5}
+      ListFooterComponent={
+        list.loadingMore ? (
+          <ActivityIndicator
+            color={colors.accent}
+            accessibilityLabel="Daha fazla masal yükleniyor"
+          />
+        ) : undefined
+      }
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl

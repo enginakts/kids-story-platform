@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Ebeveynin serbest metnini kara listeye göre denetler (Adım 9'da LLM çıktısı için de kullanılacak).
+ * Ebeveynin serbest metnini ve üretilen masalı kara listeye göre denetler. Masum ifadeler (InnocentPhrases) sayılmaz.
  * Uzun kelimeler kelime başında eşleşir (Türkçe ekler yakalanır: "canavarlar");
  * 4 harften kısa kelimeler yalnızca tam kelime olarak eşleşir ("kan" → "kanat" engellenmez).
  */
@@ -28,7 +28,7 @@ public class ContentFilterService {
         if (text == null || text.isBlank()) {
             return Optional.empty();
         }
-        String normalized = normalize(text);
+        String normalized = InnocentPhrases.strip(text).trim();
         return blacklist.findByActiveTrue().stream()
                 .map(ContentBlacklist::getKeyword)
                 .filter(keyword -> pattern(normalize(keyword)).matcher(normalized).find())

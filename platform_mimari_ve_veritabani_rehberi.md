@@ -2,7 +2,7 @@
 
 Bu doküman; 3-7 yaş çocuklar için ebeveyn denetimli, tek seferlik ve etkileşimli masal platformunun **1. Etabı (MVP)** için tasarlanan ilk 20 tablonun amacını, sütunlarını ve ilişkilerini Türkçe olarak açıklar.
 
-> **Durum:** Güncel ve bağlayıcı şema **37 tablodur** ve yalnızca Flyway dosyalarındadır (`backend/src/main/resources/db/migration`). Bu dokümanda DDL kodu yoktur. Bölüm 2 ve 3 ilk tasarımı anlatır; sonradan yapılan değişiklikler Bölüm 4'tedir. Sütun adlarında iki dil görünür: Türkçe ad açıklama içindir, parantez içindeki İngilizce ad veritabanındaki gerçek addır.
+> **Durum:** Güncel ve bağlayıcı şema **41 tablodur** ve yalnızca Flyway dosyalarındadır (`backend/src/main/resources/db/migration`). Bu dokümanda DDL kodu yoktur. Bölüm 2 ve 3 ilk tasarımı anlatır; sonradan yapılan değişiklikler Bölüm 4'tedir. Sütun adlarında iki dil görünür: Türkçe ad açıklama içindir, parantez içindeki İngilizce ad veritabanındaki gerçek addır.
 
 
 ---
@@ -106,7 +106,7 @@ Bu doküman; 3-7 yaş çocuklar için ebeveyn denetimli, tek seferlik ve etkile�
 
 ## 4. Proje Tanımına Göre Şema Güncellemeleri
 
-Güncel ve bağlayıcı şema Flyway dosyalarıdır: `backend/src/main/resources/db/migration`. Yukarıdaki 20 tablo korunmuş, aşağıdaki değişiklikler yapılmıştır. Toplam 37 tablo vardır.
+Güncel ve bağlayıcı şema Flyway dosyalarıdır: `backend/src/main/resources/db/migration`. Yukarıdaki 20 tablo korunmuş, aşağıdaki değişiklikler yapılmıştır. Toplam 41 tablo vardır.
 
 ### Eklenen tablolar
 
@@ -158,3 +158,16 @@ Güncel ve bağlayıcı şema Flyway dosyalarıdır: `backend/src/main/resources
 | `character_bibles` | `chk_character_owner` kısıtı | Sistem şablonunun sahibi yoktur (`parent_id` boş), ebeveyn karakterinin sahibi vardır |
 | `system_settings` | `character.max_per_parent` = 20 | Ebeveyn başına karakter sınırı koddan değil ayardan okunur |
 | `location_bibles` | Değişmedi | Mekânlar yalnızca sistem şablonlarıdır, ebeveyn mekân oluşturmaz |
+
+### Güvenlik, paylaşım ve plan değişiklikleri (V31-V36)
+
+| Tablo | Değişiklik | Neden |
+| :--- | :--- | :--- |
+| `parents`, `admins` | Depoda parolası bilinen hazır hesaplar kapatıldı (V31) | Parolası herkesçe bilinen hesap kalmasın |
+| `refresh_tokens` | `family_id` (V32) | Çalınmış yenileme anahtarı kullanılınca bütün aile kapanır |
+| `parents` | `session_version` (V32) | Parola değişince ya da hesap askıya alınınca açık oturumlar kapanır |
+| `stories` | `child_name`, `share_real_name`, `request_key` (V33) | Çocuk silinse de masaldaki ad bilinir; ad gizleme seçimi; yinelenen istek ikinci kredi harcamaz |
+| `child_profiles` | Kaldırılmış profiller kalıcı olarak silindi (V33) | Kaldırılan çocuğun verisi tutulmaz |
+| `credit_packages` | `max_child_profiles` (V34) | Paketin çocuk profili sınırı |
+| `api_key_events` | Yeni tablo (V35) | Kota dolması ve anahtar kapanması yönetim panelinde görünür |
+| Bütün tablolar | Yabancı anahtar dizinleri (V36) | Silme işlemleri tabloyu baştan sona taramaz |

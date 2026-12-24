@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${DB_USER:-kidstory}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-kidstory_dev_pw}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # yalnızca bu bilgisayardan erişilir
     volumes:
       - kidstory_pgdata:/var/lib/postgresql/data
     healthcheck:

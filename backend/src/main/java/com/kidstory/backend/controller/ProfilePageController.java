@@ -94,14 +94,16 @@ public class ProfilePageController {
 
     @PostMapping("/password")
     String changePassword(@AuthenticationPrincipal AppUser user, @RequestParam(required = false) String currentPassword,
-                          @RequestParam(required = false) String newPassword, RedirectAttributes redirect) {
+                          @RequestParam(required = false) String newPassword, HttpServletRequest request,
+                          RedirectAttributes redirect) throws ServletException {
         try {
             profile.changePassword(user.id(), currentPassword, newPassword);
-            redirect.addFlashAttribute("notice", "Parolanız değiştirildi. Mobil uygulamada yeniden giriş yapmanız gerekebilir.");
         } catch (FieldValidationException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
+            return "redirect:/app/profile#parola";
         }
-        return "redirect:/app/profile#parola";
+        endSession(request);
+        return "redirect:/login?reset";
     }
 
     /** KVKK: verileri JSON dosyası olarak indirir (görseller ve sesler dahil değil). */
@@ -128,17 +130,22 @@ public class ProfilePageController {
             redirect.addFlashAttribute("deleteProblem", "Hesap şu anda silinemedi; hiçbir veriniz silinmedi. Lütfen biraz sonra tekrar deneyin.");
             return "redirect:/app/profile#sil";
         }
+        endSession(request);
+        return "redirect:/?hesapSilindi";
+    }
+
+    private static void endSession(HttpServletRequest request) throws ServletException {
         request.logout();
         if (request.getSession(false) != null) {
             request.getSession(false).invalidate();
         }
-        return "redirect:/?hesapSilindi";
     }
 
     /** Menüde görünen ad oturumdaki kullanıcıdan gelir; yeniden giriş gerekmesin diye oturum güncellenir. */
     private void refreshDisplayName(AppUser user, String firstName, HttpServletRequest request, HttpServletResponse response) {
         Authentication current = SecurityContextHolder.getContext().getAuthentication();
-        AppUser updated = new AppUser(user.id(), user.login(), firstName, user.passwordHash(), user.role(), user.enabled());
+        AppUser updated = new AppUser(user.id(), user.login(), firstName, user.passwordHash(), user.role(), user.enabled(),
+                user.sessionVersion());
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(updated, null,
                 current == null ? updated.getAuthorities() : current.getAuthorities()));

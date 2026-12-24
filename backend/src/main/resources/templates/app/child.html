@@ -37,7 +37,7 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Yeni masal oluştur</a>
         </div>
         <ul class="shelf child-shelf" th:unless="${#lists.isEmpty(cards)}">
-            <li th:each="card : ${cards}" th:with="story=${card.story}">
+            <li th:each="card, at : ${cards}" th:with="story=${card.story}" th:id="'masal-' + ${at.index}">
                 <a class="book" th:href="@{/app/stories/{id}(id=${story.id}, child=${child.id})}">
                     <span th:class="'book-cover cover-' + ${story.id % 4} + (${story.coverReady} ? ' has-art' : '')">
                         <span class="book-title" th:text="${story.title}">Başlık</span>
@@ -55,7 +55,7 @@
                     </span>
                 </a>
                 <!-- Başlığı düzenle: kart bağlantısının dışında, açılır küçük form -->
-                <details class="title-edit">
+                <details class="title-edit" th:unless="${story.shareStatus == 'PENDING' or story.shareStatus == 'PUBLISHED'}">
                     <summary><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg>Başlığı düzenle</summary>
                     <form class="title-edit-form" th:action="@{/app/stories/{id}/title(id=${story.id})}" method="post">
                         <input type="hidden" name="back" th:value="${child.id}">
@@ -64,8 +64,10 @@
                         <button class="btn btn-secondary btn-sm" type="submit">Kaydet</button>
                     </form>
                 </details>
+                <p class="muted title-locked" th:if="${story.shareStatus == 'PENDING' or story.shareStatus == 'PUBLISHED'}">Paylaşılırken ad değiştirilemez</p>
             </li>
         </ul>
+        <a class="btn btn-secondary load-more" th:if="${nextPage}" th:href="@{/app/children/{id}(id=${child.id}, sayfa=${nextPage})} + '#masal-' + ${#lists.size(cards)}">Daha fazla masal göster</a>
     </section>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>

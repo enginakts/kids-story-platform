@@ -33,7 +33,12 @@ public class CreditPageController {
     private final StoryService stories;
 
     @GetMapping
-    String page(@AuthenticationPrincipal AppUser user, Model model) {
+    String page(@AuthenticationPrincipal AppUser user, @RequestParam(required = false) String cocuk, Model model) {
+        int childLimit = billing.childLimit(user.id());
+        model.addAttribute("childLimit", childLimit);
+        if (cocuk != null) { // "Yeni çocuk ekle" düğmesinden gelindi
+            model.addAttribute("limitProblem", "Planınızda en çok " + childLimit + " çocuk profili olabilir. Daha fazlası için bir kredi paketi seçebilirsiniz.");
+        }
         model.addAttribute("user", user);
         model.addAttribute("wallet", billing.wallet(user.id()).orElse(null));
         model.addAttribute("available", checkout.available());

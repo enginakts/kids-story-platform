@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CircleCheck } from 'lucide-react-native';
 import { changePassword } from '../../api/account';
+import { useAuth } from '../../auth/AuthContext';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import FormError from '../../components/FormError';
@@ -19,6 +20,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [done, setDone] = useState(false);
+  const { logout } = useAuth();
   const { loading, errors, formError, submit } = useSubmit();
   const nextRef = useRef<TextFieldRef>(null);
 
@@ -41,14 +43,14 @@ export default function ChangePasswordScreen({ navigation }: Props) {
     <Screen keyboard>
       <ScreenHeader
         title="Parola değiştir"
-        onBack={() => navigation.goBack()}
+        onBack={done ? logout : () => navigation.goBack()}
       />
       {done ? (
         <EmptyState
           icon={<CircleCheck size={28} color={colors.success} />}
           title="Parolanız değişti"
-          text="Bu telefonda oturumunuz açık kalır; diğer telefonlarda yeniden giriş yapmanız gerekir."
-          action={<Button title="Tamam" onPress={() => navigation.goBack()} />}
+          text="Güvenliğiniz için bütün cihazlarda oturumunuz kapatıldı. Yeni parolanızla yeniden giriş yapın."
+          action={<Button title="Giriş yap" onPress={logout} />}
         />
       ) : (
         <View style={styles.form}>
@@ -70,7 +72,7 @@ export default function ChangePasswordScreen({ navigation }: Props) {
             value={next}
             onChangeText={setNext}
             error={errors.newPassword}
-            hint="8-72 karakter."
+            hint="8-72 karakter. Değişince bütün cihazlarda oturum kapanır."
             password
             autoComplete="new-password"
             textContentType="newPassword"

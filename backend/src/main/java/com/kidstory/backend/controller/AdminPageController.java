@@ -5,13 +5,20 @@ import com.kidstory.backend.entity.Role;
 import com.kidstory.backend.entity.StoryModerationReview;
 import com.kidstory.backend.exception.ConflictException;
 import com.kidstory.backend.exception.FieldValidationException;
+import com.kidstory.backend.exception.NotFoundException;
 import com.kidstory.backend.security.AppUser;
+import com.kidstory.backend.service.AdminAccountService;
+import com.kidstory.backend.service.AdminAuditService;
+import com.kidstory.backend.service.AdminProviderService;
 import com.kidstory.backend.service.AdminService;
 import com.kidstory.backend.service.AiUsageService;
 import com.kidstory.backend.service.CloudflareUsageService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -24,8 +31,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.math.BigDecimal;
-
 /**
  * Yönetim paneli. Tüm yöneticiler genel bakış, masallar ve ebeveynler sayfalarını kullanır;
  * yapay zekâ sağlayıcıları ve yöneticiler yalnızca süper yöneticiye açıktır (SecurityConfig).
@@ -36,6 +41,9 @@ import java.math.BigDecimal;
 public class AdminPageController {
 
     private final AdminService admin;
+    private final AdminAccountService accounts;
+    private final AdminProviderService providers;
+    private final AdminAuditService audits;
     private final AiUsageService usage;
     private final CloudflareUsageService cloudflareUsage;
     private final com.kidstory.backend.service.ApiKeyAdminService apiKeys;
@@ -64,10 +72,12 @@ public class AdminPageController {
     // ---------- Masallar ----------
 
     @GetMapping("/stories")
-    String stories(@RequestParam(defaultValue = "all") String filter, Model model) {
+    String stories(@RequestParam(defaultValue = "all") String filter, @RequestParam(defaultValue = "1") int sayfa, Model model) {
         String f = AdminService.knownStoryFilter(filter) ? filter : "all";
         model.addAttribute("filter", f);
-        model.addAttribute("stories", admin.stories(f, 100));
+        AdminService.Page<AdminService.StoryRow> page = admin.storyPage(f, sayfa);
+        model.addAttribute("page", page);
+        model.addAttribute("stories", page.rows());
         return "admin/stories";
     }
 
@@ -75,26 +85,44 @@ public class AdminPageController {
     String story(@PathVariable long id, Model model) {
         model.addAttribute("story", admin.story(id));
         model.addAttribute("scenes", admin.scenes(id));
+        model.addAttribute("review", admin.review(id));
         model.addAttribute("reports", storyReports.reports(id));
         model.addAttribute("share", admin.shareState(id));
         model.addAttribute("customStory", admin.customStory(id));
         return "admin/story";
     }
 
+    @GetMapping("/stories/{id}/scenes/{number}/image")
+    ResponseEntity<Resource> sceneImage(@PathVariable long id, @PathVariable int number) {
+        try {
+            var file = admin.sceneImage(id, number);
+            return StoryController.media(file.resource(), file.mimeType());
+        } catch (NotFoundException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
     @PostMapping("/stories/{id}/moderate")
     String moderate(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam StoryModerationReview.Decision decision,
-                    @RequestParam(required = false) String reason, HttpServletRequest request, RedirectAttributes redirect) {
-        admin.moderate(user.id(), id, decision, reason, request.getRemoteAddr());
-        redirect.addFlashAttribute("notice", decision == StoryModerationReview.Decision.APPROVED ? "Masal onaylandı." : "Masal reddedildi.");
+                    @RequestParam(required = false) String reason, @RequestParam(required = false) String seen,
+                    HttpServletRequest request, RedirectAttributes redirect) {
+        try {
+            admin.moderate(user.id(), id, decision, reason, seen == null ? "" : seen, request.getRemoteAddr());
+            redirect.addFlashAttribute("notice", decision == StoryModerationReview.Decision.APPROVED ? "Masal onaylandı." : "Masal reddedildi.");
+        } catch (ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+        }
         return "redirect:/admin/stories/" + id;
     }
 
     // ---------- Ebeveynler ----------
 
     @GetMapping("/parents")
-    String parents(@RequestParam(required = false) String q, Model model) {
+    String parents(@RequestParam(required = false) String q, @RequestParam(defaultValue = "1") int sayfa, Model model) {
         model.addAttribute("q", q == null ? "" : q);
-        model.addAttribute("parents", admin.parents(q));
+        AdminService.Page<AdminService.ParentRow> page = admin.parents(q, sayfa);
+        model.addAttribute("page", page);
+        model.addAttribute("parents", page.rows());
         model.addAttribute("maxCredits", AdminService.MAX_CREDIT_GRANT);
         return "admin/parents";
     }
@@ -123,6 +151,7 @@ public class AdminPageController {
     String parent(@PathVariable long id, Model model) {
         model.addAttribute("p", parentAdmin.detail(id));
         model.addAttribute("children", parentAdmin.children(id));
+        model.addAttribute("purchases", parentAdmin.purchases(id));
         model.addAttribute("stories", parentAdmin.stories(id, 20));
         model.addAttribute("credits", parentAdmin.credits(id, 20));
         model.addAttribute("audits", parentAdmin.audits(id, 20));
@@ -203,7 +232,7 @@ public class AdminPageController {
 
     @GetMapping("/ai")
     String providers(Model model) {
-        model.addAttribute("providers", admin.providers());
+        model.addAttribute("providers", providers.providers());
         return "admin/ai";
     }
 
@@ -212,7 +241,7 @@ public class AdminPageController {
                           @RequestParam(defaultValue = "false") boolean active, @RequestParam int priority,
                           HttpServletRequest request, RedirectAttributes redirect) {
         try {
-            admin.updateProvider(user.id(), id, active, priority, request.getRemoteAddr());
+            providers.updateProvider(user.id(), id, active, priority, request.getRemoteAddr());
             redirect.addFlashAttribute("notice", "Sağlayıcı güncellendi.");
         } catch (FieldValidationException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
@@ -247,6 +276,8 @@ public class AdminPageController {
     String usage(Model model) {
         model.addAttribute("report", usage.report());
         model.addAttribute("cloudflare", cloudflareUsage.today());
+        model.addAttribute("quotas", apiKeys.quotas());
+        model.addAttribute("quotaEvents", apiKeys.events(30));
         return "admin/usage";
     }
 
@@ -257,7 +288,7 @@ public class AdminPageController {
                         @RequestParam(required = false) BigDecimal costPer1kTokens,
                         HttpServletRequest request, RedirectAttributes redirect) {
         try {
-            admin.updateProviderLimits(user.id(), id, dailyLimit, monthlyLimit, costPerCall, costPer1kTokens, request.getRemoteAddr());
+            providers.updateProviderLimits(user.id(), id, dailyLimit, monthlyLimit, costPerCall, costPer1kTokens, request.getRemoteAddr());
             redirect.addFlashAttribute("notice", "Limit ve ücretler güncellendi.");
         } catch (FieldValidationException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
@@ -278,7 +309,7 @@ public class AdminPageController {
                        HttpServletRequest request, Model model, RedirectAttributes redirect) {
         if (!result.hasErrors()) {
             try {
-                admin.createAdmin(user.id(), new AdminService.NewAdmin(form.username(), form.email(), form.fullName(), form.password(), form.role()),
+                accounts.createAdmin(user.id(), new AdminAccountService.NewAdmin(form.username(), form.email(), form.fullName(), form.password(), form.role()),
                         request.getRemoteAddr());
                 redirect.addFlashAttribute("notice", form.username() + " yönetici olarak eklendi.");
                 return "redirect:/admin/admins";
@@ -293,7 +324,7 @@ public class AdminPageController {
     String adminActive(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam boolean active,
                        HttpServletRequest request, RedirectAttributes redirect) {
         try {
-            admin.setAdminActive(user.id(), id, active, request.getRemoteAddr());
+            accounts.setAdminActive(user.id(), id, active, request.getRemoteAddr());
             redirect.addFlashAttribute("notice", active ? "Yönetici yeniden açıldı." : "Yönetici askıya alındı.");
         } catch (ConflictException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
@@ -305,7 +336,7 @@ public class AdminPageController {
     String adminRole(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam String role,
                      HttpServletRequest request, RedirectAttributes redirect) {
         try {
-            admin.setAdminRole(user.id(), id, role, request.getRemoteAddr());
+            accounts.setAdminRole(user.id(), id, role, request.getRemoteAddr());
             redirect.addFlashAttribute("notice", "Rol güncellendi; yönetici bir sonraki isteğinde yeniden giriş yapacak.");
         } catch (FieldValidationException | ConflictException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
@@ -317,7 +348,7 @@ public class AdminPageController {
     String adminPassword(@AuthenticationPrincipal AppUser user, @PathVariable long id, @RequestParam String password,
                          HttpServletRequest request, RedirectAttributes redirect) {
         try {
-            admin.resetAdminPassword(user.id(), id, password, request.getRemoteAddr());
+            accounts.resetAdminPassword(user.id(), id, password, request.getRemoteAddr());
             redirect.addFlashAttribute("notice", "Yöneticinin parolası yenilendi. Yeni parolayı güvenli bir yoldan iletin.");
         } catch (FieldValidationException | ConflictException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
@@ -326,8 +357,8 @@ public class AdminPageController {
     }
 
     private String adminsPage(Model model) {
-        model.addAttribute("admins", admin.admins());
-        model.addAttribute("audits", admin.recentAudits(30));
+        model.addAttribute("admins", accounts.admins());
+        model.addAttribute("audits", audits.recentAudits(30));
         return "admin/admins";
     }
 }

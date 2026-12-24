@@ -40,6 +40,7 @@ class MailFailureTests {
                         {"email":"%s","password":"Parola123!","firstName":"A","lastName":"B","consent":true}
                         """.formatted(email))).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.accessToken");
+        // Kayıttaki gönderim başarısız olduğu için yeniden isteme beklemesi başlamaz
 
         mvc.perform(post("/api/v1/account/verify-email/resend").header("Authorization", "Bearer " + token))
                 .andExpect(status().isServiceUnavailable());

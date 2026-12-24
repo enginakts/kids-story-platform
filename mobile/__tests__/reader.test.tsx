@@ -1,4 +1,4 @@
-import { ScrollView, Text, TextInput } from 'react-native';
+import { FlatList, ScrollView, Text, TextInput } from 'react-native';
 import Video from 'react-native-video';
 import ReactTestRenderer, {
   act,
@@ -281,6 +281,7 @@ describe('okuyucu', () => {
     routes['GET /42'] = () =>
       reply(200, {
         ...detail,
+        recipe: { includeChild: true },
         story: { ...story, title, saved: true, shareStatus: shared },
       });
     routes['POST /42/share'] = () => {
@@ -301,8 +302,13 @@ describe('okuyucu', () => {
     await press("Keşfet'te paylaş");
     expect(shown()).toContain('"Minik"');
     await press('Paylaş');
-    expect(calls.some(c => c.key === 'POST /42/share')).toBe(true);
+    // Varsayılan seçim: adı gizle
+    expect(calls.find(c => c.key === 'POST /42/share')?.body).toEqual({
+      showRealName: false,
+    });
     expect(shown()).toContain('Paylaşım onay bekliyor');
+    // Paylaşılırken başlık kilitlidir
+    expect(shown()).not.toContain('Başlığı değiştir');
     await press('Paylaşımı geri al');
     await press('Geri al');
     expect(calls.some(c => c.key === 'DELETE /42/share')).toBe(true);
@@ -348,6 +354,36 @@ describe('okuyucu', () => {
       title: story.title,
     });
     expect(find('Paylaşım onay bekliyor; paylaşımı yönet')).toBeTruthy();
+  });
+
+  test('ebeveyn isterse çocuğun gerçek adıyla paylaşır', async () => {
+    routes['GET /42'] = () =>
+      reply(200, {
+        ...detail,
+        recipe: { includeChild: true },
+        story: { ...story, saved: true },
+      });
+    routes['POST /42/share'] = () => reply(200, story);
+    await reader();
+    await press("Masalı Keşfet'te paylaş");
+    await press('Çocuğunuzun adı: Gerçek adla paylaş');
+    expect(shown()).toContain('"Ada" adını bütün aileler görür');
+    await press('Paylaş');
+    expect(calls.find(c => c.key === 'POST /42/share')?.body).toEqual({
+      showRealName: true,
+    });
+  });
+
+  test('kaydedilmiş masal onaydan sonra kalıcı olarak silinir', async () => {
+    routes['GET /42'] = () =>
+      reply(200, { ...detail, story: { ...story, saved: true } });
+    routes['DELETE /42'] = () => reply(204);
+    await reader();
+    await press('Bu masalı sil');
+    expect(calls.some(c => c.key === 'DELETE /42')).toBe(false);
+    await press('Masalı sil');
+    expect(calls.some(c => c.key === 'DELETE /42')).toBe(true);
+    expect(navigation.goBack).toHaveBeenCalled();
   });
 
   test('masal sonunda aynı kahramanlarla yeni masal sihirbazı açılır', async () => {
@@ -428,18 +464,21 @@ describe('Masallarım', () => {
   });
 
   test('favori varsa liste favorilere göre süzülebilir', async () => {
+    const loved = {
+      ...story,
+      id: 7,
+      title: 'Sevilen Masal',
+      saved: true,
+      favorite: true,
+    };
     routes = {
       'GET ': () =>
         reply(200, [
-          {
-            ...story,
-            id: 7,
-            title: 'Sevilen Masal',
-            saved: true,
-            favorite: true,
-          },
+          loved,
           { ...story, id: 8, title: 'Diğer Masal', saved: true },
         ]),
+      'GET ?favorites=true': () => reply(200, [loved]),
+      'GET /counts': () => reply(200, { saved: 2, favorites: 1 }),
       'GET /latest': () => reply(204),
     };
     await render(<StoriesScreen />);
@@ -458,6 +497,32 @@ describe('Masallarım', () => {
     expect(shown()).not.toContain('Diğer Masal');
     await act(async () => tab('Tümü (2)').props.onPress());
     expect(shown()).toContain('Diğer Masal');
+  });
+
+  test('liste 20 masallık sayfalarla gelir, kaydırınca devamı yüklenir', async () => {
+    const page = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        ...story,
+        id: from + i,
+        title: `Masal ${from + i}`,
+        saved: true,
+      }));
+    routes = {
+      'GET ': () => reply(200, page(1, 20)),
+      // Arada yeni masal eklendiği için 20. masal bu sayfada yeniden gelir
+      'GET ?page=1': () => reply(200, page(20, 3)),
+      'GET /counts': () => reply(200, { saved: 22, favorites: 0 }),
+      'GET /latest': () => reply(204),
+    };
+    await render(<StoriesScreen />);
+    const list = () => tree.root.findByType(FlatList).props;
+    expect(shown()).toContain('22 kayıtlı masal');
+    expect(list().data).toHaveLength(20);
+    await act(async () => list().onEndReached());
+    expect(list().data).toHaveLength(22);
+    const count = calls.length;
+    await act(async () => list().onEndReached());
+    expect(calls.length).toBe(count); // son sayfa geldi, yeniden istenmez
   });
 
   test('masal yoksa boş durum, yüklenemezse hata', async () => {

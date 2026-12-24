@@ -37,7 +37,8 @@ export type RootStackParamList = {
   EditName: { account: Account };
   BillingContact: undefined;
   /** Kredi paketleri ve satın alma geçmişi. */
-  Credits: undefined;
+  /** notice: plan sınırından gelindiyse nedeni. */
+  Credits: { notice: string } | undefined;
   ChangePassword: undefined;
   DeleteAccount: undefined;
 };

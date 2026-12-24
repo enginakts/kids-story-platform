@@ -37,7 +37,7 @@ export default function AuthLayout({
         </Pressable>
       ) : null}
       <View style={styles.brand}>
-        <BrandMark size={56} />
+        <BrandMark size={36} />
         <Text style={styles.brandName}>Masal Dünyası</Text>
       </View>
 

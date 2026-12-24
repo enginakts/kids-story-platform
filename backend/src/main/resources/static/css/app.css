@@ -958,6 +958,11 @@ body:has(.auth-page) .header-inner { max-width: none; }
 .audit-list small { color: var(--ink-soft); }
 .scene-list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .scene-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.scene-review-img { display: block; width: 100%; max-width: 480px; height: auto; margin-bottom: var(--space-2); border-radius: var(--radius-sm); }
+.pager { margin-top: var(--space-4); align-items: center; }
+.load-more { margin-top: var(--space-5); }
+.share-name { margin: 0; padding: 0; border: 0; display: grid; gap: var(--space-2); }
+.share-name legend { padding: 0; margin-bottom: var(--space-2); font-weight: 700; }
 .scene-list p { margin: 0; font-family: var(--font-text); font-size: 20px; line-height: 1.5; }
 .report-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-6); padding: 0; list-style: none; }
 .report-list li { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: 1px solid currentColor; }
@@ -973,21 +978,6 @@ body:has(.auth-page) .header-inner { max-width: none; }
 .page-head .chips > li:not(.chip) { list-style: none; }
 
 /* Hızlı giriş (yalnızca geliştirme ortamı): kesik kenarlı bir not kutusu, her hesap bir satır */
-.quick-login { margin-top: var(--space-6); max-width: 460px; padding: var(--space-4); border: 2px dashed var(--orange); border-radius: var(--radius-sm); background: var(--paper); }
-.quick-login h2 { margin: 0 0 4px; font-size: 20px; }
-.quick-note { margin: 0 0 var(--space-3); font-size: var(--fs-small); color: var(--ink-soft); }
-.quick-grid { display: grid; gap: var(--space-2); }
-.quick-grid form { margin: 0; }
-.quick-btn { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 56px; padding: var(--space-2) var(--space-3); text-align: left;
-    background: var(--paper-2); border: 0; border-radius: var(--radius-sm); color: var(--ink); font: inherit; cursor: pointer;
-    transition: background-color var(--t-hover) ease, transform var(--t-press) var(--ease-out); }
-.quick-btn .apple { width: 28px; height: 28px; color: var(--red); }
-.quick-btn .icon { margin-left: auto; transition: transform var(--t-ui) var(--ease-out); }
-.quick-text { display: grid; }
-.quick-text strong { font-weight: 800; }
-.quick-text small { color: var(--ink-soft); font-size: 14px; }
-.quick-btn:active { transform: scale(0.98); }
-@media (hover: hover) and (pointer: fine) { .quick-btn:hover { background: var(--orange); } .quick-btn:hover .icon { transform: translateX(4px); } }
 
 /* ==========================================================================
    Giriş sayfaları: açık bir masal kitabı. Sayfa tam bir ekranı kaplar, kaydırma çıkmaz;
@@ -1034,9 +1024,6 @@ body:has(.auth-page) { height: 100dvh; overflow: hidden; }
 .book-copy input:not([type="checkbox"]):not([type="radio"]) { min-height: clamp(40px, 5.4svh, 50px); }
 .book-copy .btn { min-height: clamp(42px, 5.6svh, 52px); }
 .book-copy .auth-foot { margin-top: clamp(8px, 1.6svh, 16px); }
-.book-copy .quick-login { max-width: none; margin-top: clamp(10px, 2svh, 24px); padding: clamp(8px, 1.4svh, 16px); }
-.book-copy .quick-btn { min-height: clamp(42px, 5.4svh, 56px); }
-.book-copy .quick-note { display: none; }
 @media (max-height: 760px) { .book-copy .hint { display: none; } }
 
 /* Dar ekran: yalnızca form sayfası, kırmızı cilt kenarlarıyla */
@@ -1061,18 +1048,9 @@ body:has(.auth-page) { height: 100dvh; overflow: hidden; }
 .running-head { margin-bottom: clamp(4px, 1.2svh, 14px); }
 .folio { margin-top: clamp(4px, 1svh, 10px); }
 /* Hızlı giriş kitap sayfasında iki sütun, sıkı */
-.book-copy .quick-login h2 { font-size: 17px; margin-bottom: 6px; }
-.book-copy .quick-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
-.book-copy .quick-btn { min-height: 0; padding: 8px 10px; gap: 8px; }
-.book-copy .quick-btn .apple { width: 22px; height: 22px; }
-.book-copy .quick-btn .icon { display: none; }
-.book-copy .quick-text strong { font-size: 14px; line-height: 1.25; }
-.book-copy .quick-text small { font-size: 12.5px; overflow-wrap: anywhere; }
 @media (max-height: 820px) { .book-copy .hint { display: none; } }
 /* Telefonda e-posta bölünmesin: hesaplar alt alta, yalnızca adlar */
 @media (max-width: 599px) {
-    .book-copy .quick-grid { grid-template-columns: minmax(0, 1fr); }
-    .book-copy .quick-text small { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* Dar ekran: kitap tek sayfa; sayfa ekrandan uzunsa yalnızca sayfanın içi kayar */
 @media (max-width: 899px) {
@@ -1091,8 +1069,6 @@ body:has(.auth-page) { height: 100dvh; overflow: hidden; }
     .book-copy .form { gap: clamp(6px, 1.2svh, 12px); }
 }
 @media (max-height: 740px) {
-    .book-copy .quick-text small { display: none; }
-    .book-copy .quick-login h2 { display: none; }
     .book-copy .auth-lead { display: none; }
 }
 
@@ -1121,13 +1097,12 @@ body:has(.auth-page) { height: 100dvh; overflow: hidden; }
    1 ipucu, üst başlık ve sayfa numarası · 2 açıklama metni ve hızlı giriş başlığı · 3 sıkı aralıklar · 4 daha küçük başlık, hızlı giriş e-postaları */
 .book-form:is([data-fit="1"], [data-fit="2"], [data-fit="3"], [data-fit="4"]) :is(.hint, .running-head, .folio) { display: none; }
 .book-form:is([data-fit="1"], [data-fit="2"], [data-fit="3"], [data-fit="4"]) { padding-top: clamp(12px, 2.4svh, 24px); padding-bottom: clamp(12px, 2.4svh, 24px); }
-.book-form:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) :is(.auth-lead, .book-copy > .muted, .quick-login h2) { display: none; }
+.book-form:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) :is(.auth-lead, .book-copy > .muted) { display: none; }
 .book-form:is([data-fit="3"], [data-fit="4"]) .form { gap: 6px; }
 .book-form:is([data-fit="3"], [data-fit="4"]) .book-copy input:not([type="checkbox"]):not([type="radio"]) { min-height: 38px; }
 .book-form:is([data-fit="3"], [data-fit="4"]) .book-copy .btn { min-height: 40px; }
 .book-form:is([data-fit="3"], [data-fit="4"]) .book-copy .auth-foot { margin-top: 6px; }
 .book-form[data-fit="4"] .book-copy .auth-title { font-size: 26px; }
-.book-form[data-fit="4"] .quick-text small { display: none; }
 
 /* ---------- Masal okuyucu ve seslendirme (Adım 7) ---------- */
 .icon-play, .icon-pause { fill: currentColor; stroke: none; }

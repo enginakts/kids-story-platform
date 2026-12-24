@@ -9,7 +9,7 @@ import {
   removeChild,
   saveChild,
 } from '../../api/children';
-import { ApiError, errorMessage } from '../../api/client';
+import { ApiError, errorMessage, needsPlan } from '../../api/client';
 import Button from '../../components/Button';
 import ChoiceChips from '../../components/ChoiceChips';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -88,6 +88,10 @@ export default function ChildFormScreen({ navigation, route }: Props) {
       );
       navigation.goBack();
     } catch (e) {
+      if (needsPlan(e)) {
+        navigation.replace('Credits', { notice: e.message });
+        return;
+      }
       const fields = e instanceof ApiError ? e.fieldErrors : {};
       setErrors(fields);
       setFormError(Object.keys(fields).length ? FIELD_ERRORS : errorMessage(e));
@@ -199,7 +203,7 @@ export default function ChildFormScreen({ navigation, route }: Props) {
         <ConfirmDialog
           visible={confirming}
           title={`${child.name} profili kaldırılsın mı?`}
-          text="Profil listenizden çıkar ve yeni masallarda seçilemez. Kaydettiğiniz masallar silinmez."
+          text="Profil; yaş, ilgi alanları ve uyku saatiyle birlikte kalıcı olarak silinir. Kaydettiğiniz masallar kütüphanenizde kalır."
           confirmLabel="Profili kaldır"
           loading={removing}
           error={removeError}

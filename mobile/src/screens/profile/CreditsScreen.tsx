@@ -52,7 +52,7 @@ const orderDate = (iso: string) =>
  * Kredi paketleri. Ödeme telefonun tarayıcısında, iyzico'nun sayfasında yapılır; kart bilgisi uygulamaya hiç girmez.
  * Sonuç her zaman sunucudan sorulur, tarayıcıdan dönmek ödeme yapıldığı anlamına gelmez.
  */
-export default function CreditsScreen({ navigation }: Props) {
+export default function CreditsScreen({ navigation, route }: Props) {
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -158,6 +158,11 @@ export default function CreditsScreen({ navigation }: Props) {
       {data ? (
         <View style={styles.sections}>
           <FormError message={error ?? loadError} />
+          {route.params?.notice && !paid ? (
+            <Text style={styles.text} accessibilityRole="alert">
+              {route.params.notice}
+            </Text>
+          ) : null}
           {paid ? (
             <View
               style={styles.success}
@@ -222,7 +227,11 @@ export default function CreditsScreen({ navigation }: Props) {
                     ) : null}
                   </View>
                   <Text style={styles.text}>
-                    {`${p.storyCredits} Kredi · ${p.storyCredits} Masal`}
+                    {`${p.storyCredits} Kredi · ${p.storyCredits} Masal${
+                      p.maxChildProfiles
+                        ? ` · en çok ${p.maxChildProfiles} çocuk profili`
+                        : ''
+                    }`}
                   </Text>
                   <Text style={styles.meta}>
                     {`Masal başına ${p.pricePerCredit}${

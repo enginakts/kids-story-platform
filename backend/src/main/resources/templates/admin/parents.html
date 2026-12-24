@@ -21,7 +21,7 @@
     <p class="empty-line" th:if="${#lists.isEmpty(parents)}">Eşleşen ebeveyn yok.</p>
     <div class="table-wrap" th:unless="${#lists.isEmpty(parents)}">
         <table class="data-table">
-            <thead><tr><th>Ebeveyn</th><th>E-posta</th><th class="num">Çocuk</th><th class="num">Masal</th><th class="num">Kredi</th><th>Durum</th><th>Kredi ekle</th><th></th></tr></thead>
+            <thead><tr><th>Ebeveyn</th><th>E-posta</th><th class="num">Çocuk</th><th class="num">Masal</th><th class="num">Kredi</th><th>Aldığı paketler</th><th>Durum</th><th>Kredi ekle</th><th></th></tr></thead>
             <tbody>
             <tr th:each="p : ${parents}" th:classappend="${!p.active} ? 'is-off'">
                 <td><a th:href="@{/admin/parents/{id}(id=${p.id})}"><strong th:text="${p.name}">Ad Soyad</strong></a><br><small th:text="${#temporals.format(p.createdAt, 'dd.MM.yyyy')}">tarih</small></td>
@@ -29,6 +29,7 @@
                 <td class="num" th:text="${p.children}">0</td>
                 <td class="num" th:text="${p.stories}">0</td>
                 <td class="num" th:text="${p.storyCredits} + ' / ' + ${p.interactiveCredits}">3 / 1</td>
+                <td th:text="${p.packages} ?: 'Ücretsiz plan'">Ekonomik Paket × 1</td>
                 <td>
                     <span class="chip status-completed" th:if="${p.active and p.verified}">Doğrulanmış</span>
                     <span class="chip status-pending" th:if="${p.active and !p.verified}">E-posta bekliyor</span>
@@ -53,8 +54,12 @@
             </tbody>
         </table>
     </div>
+    <nav class="btn-row pager" aria-label="Sayfalar" th:if="${page.page > 1 or page.hasNext}">
+        <a class="btn btn-secondary btn-sm" th:if="${page.page > 1}" th:href="@{/admin/parents(q=${q},sayfa=${page.page - 1})}">Önceki</a>
+        <span class="hint" th:text="${page.page} + '. sayfa'">1. sayfa</span>
+        <a class="btn btn-secondary btn-sm" th:if="${page.hasNext}" th:href="@{/admin/parents(q=${q},sayfa=${page.page + 1})}">Sonraki</a>
+    </nav>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
-<script th:replace="~{app/confirm :: script}"></script>
 </body>
 </html>

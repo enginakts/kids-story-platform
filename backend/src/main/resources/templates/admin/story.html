@@ -17,6 +17,7 @@
                 <li><span th:replace="~{admin/labels :: moderation(${s.moderation})}"></span></li>
                 <li class="chip chip-primary" th:if="${share == 'REQUESTED'}">Reels paylaşma isteği</li>
                 <li class="chip chip-primary" th:if="${share == 'PUBLISHED'}">Reels'te yayında</li>
+                <li class="chip" th:if="${share != 'NONE' and review.personalized}" th:text="${review.realName} ? 'Gerçek adla paylaşım' : 'Ad gizli paylaşım'">Ad gizli paylaşım</li>
             </ul>
             <p class="page-lead" th:text="${s.parentEmail} + ' · ' + ${#temporals.format(s.createdAt, 'dd.MM.yyyy HH:mm')}">e-posta</p>
         </div>
@@ -31,9 +32,13 @@
                 <blockquote th:text="${customStory}" style="white-space:pre-line">metin</blockquote>
             </div>
             <h2 id="scenes-title">Sahneler</h2>
+            <p class="hint" th:if="${share != 'NONE'}">Başlık ve metin Keşfet'te görüneceği gibi gösteriliyor: <strong th:text="${review.publicTitle}">Başlık</strong></p>
             <p class="empty-line" th:if="${#lists.isEmpty(scenes)}">Bu masalın henüz sahnesi yok.</p>
             <ol class="scene-list" data-stagger>
-                <li th:each="sc : ${scenes}"><span class="scene-no" th:text="${sc.number}">1</span><p th:text="${sc.text}">Sahne</p></li>
+                <li th:each="sc : ${scenes}"><span class="scene-no" th:text="${sc.number}">1</span><div>
+                    <img class="scene-review-img" th:if="${sc.hasImage}" th:src="@{/admin/stories/{id}/scenes/{n}/image(id=${s.id},n=${sc.number})}" th:alt="${sc.number} + '. sahnenin resmi'" width="1024" height="768" loading="lazy">
+                    <p class="hint" th:unless="${sc.hasImage}" th:text="${review.imagesPending > 0} ? 'Resim henüz çizilmedi.' : 'Bu sahnenin resmi yok.'">Resim yok.</p>
+                    <p th:text="${sc.text}">Sahne</p></div></li>
             </ol>
         </section>
         <section class="panel-ink" aria-labelledby="mod-title">
@@ -48,16 +53,19 @@
                 </ul>
             </div>
             <h2 id="mod-title">İçerik onayı</h2>
-            <p class="hint">Sahneleri okuyun. Onaylanan masal paylaşıma uygun sayılır; reddedilen masal paylaşılamaz. Karar ve gerekçe kaydedilir.</p>
-            <p class="hint" th:if="${share == 'REQUESTED'}"><strong>Ebeveyn bu masalı Reels'te paylaşmak istiyor.</strong> Onaylarsanız bütün ebeveynlerin akışında görünür; çocuğun adı "Minik" olarak gösterilir, adı okuyan seslendirme paylaşılmaz.</p>
+            <p class="hint">Sahneleri okuyun ve resimlere bakın. Onaylanan masal paylaşıma uygun sayılır; reddedilen masal paylaşılamaz. Karar ve gerekçe kaydedilir.</p>
+            <p class="alert alert-info" role="status" th:if="${review.imagesPending > 0}"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span th:text="'Resimler çiziliyor (' + ${review.imagesReady} + ' / ' + ${review.scenes} + '). Tamamlanmadan onaylanamaz; sayfayı biraz sonra yenileyin.'">Resimler çiziliyor.</span></p>
+            <p class="hint" th:if="${review.imagesPending == 0 and review.imagesReady < review.scenes}" th:text="${review.scenes - review.imagesReady} + ' sahnenin resmi yok. Sonradan yeni resim çizilirse masal yeniden onaya düşer.'">Eksik resim var.</p>
+            <p class="hint" th:if="${share == 'REQUESTED'}"><strong>Ebeveyn bu masalı Reels'te paylaşmak istiyor.</strong> Onaylarsanız bütün ebeveynlerin akışında görünür. <th:block th:if="${review.personalized}" th:text="${review.realName} ? 'Ebeveyn çocuğun gerçek adıyla paylaşmayı seçti; ad metinde ve seste geçer.' : 'Ebeveyn adı gizlemeyi seçti; çocuk metinde ve seste “Minik” olarak geçer.'">Ad seçimi.</th:block></p>
             <p class="hint" th:if="${share == 'PUBLISHED'}">Bu masal Reels'te yayında. Reddederseniz akıştan hemen kalkar.</p>
             <form th:action="@{/admin/stories/{id}/moderate(id=${s.id})}" method="post" class="form">
+                <input type="hidden" name="seen" th:value="${review.stamp}">
                 <div class="field">
                     <label for="reason">Gerekçe (isteğe bağlı)</label>
                     <textarea id="reason" name="reason" maxlength="500" placeholder="Örn. ayrılık teması içeriyor"></textarea>
                 </div>
                 <div class="btn-row">
-                    <button class="btn btn-primary" type="submit" name="decision" value="APPROVED">Onayla</button>
+                    <button class="btn btn-primary" type="submit" name="decision" value="APPROVED" th:disabled="${review.imagesPending > 0}">Onayla</button>
                     <button class="btn btn-ghost-light" type="submit" name="decision" value="REJECTED">Reddet</button>
                 </div>
             </form>

@@ -1,0 +1,6 @@
+# Gizli dosyalar ve yerel veriler imaja girmez
+*
+!.mvn
+!mvnw
+!pom.xml
+!src

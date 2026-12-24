@@ -12,13 +12,13 @@ import com.kidstory.backend.exception.NotFoundException;
 import com.kidstory.backend.repository.CreditTransactionRepository;
 import com.kidstory.backend.repository.CreditWalletRepository;
 import com.kidstory.backend.repository.ParentSubscriptionRepository;
+import com.kidstory.backend.repository.PaymentOrderRepository;
 import com.kidstory.backend.repository.SubscriptionPlanRepository;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +28,7 @@ public class BillingService {
     private final ParentSubscriptionRepository subscriptions;
     private final CreditWalletRepository wallets;
     private final CreditTransactionRepository transactions;
+    private final PaymentOrderRepository orders;
 
     /** Yeni ebeveyne ücretsiz planı, cüzdanı ve hoş geldin kredilerini tanımlar. */
     @Transactional
@@ -47,6 +48,21 @@ public class BillingService {
 
         record(wallet, null, CreditTransaction.Type.WELCOME_BONUS, free.getMonthlyStoryCredits(),
                 free.getInteractiveCredits(), "Hoş geldin kredileri");
+    }
+
+    /** Hesabın ekleyebileceği en çok çocuk profili: ücretsiz planın sınırı ya da alınmış en yüksek paketinki. */
+    @Transactional(readOnly = true)
+    public int childLimit(Long parentId) {
+        int free = plans.findByPlanCode(SubscriptionPlan.FREE).orElseThrow().getMaxChildProfiles();
+        Integer paid = orders.paidChildLimit(parentId);
+        return paid == null ? free : Math.max(free, paid);
+    }
+
+    @Transactional(readOnly = true)
+    public void requireStoryCredit(Long parentId) {
+        if (wallets.findByParentId(parentId).filter(w -> w.getStoryCreditBalance() > 0).isEmpty()) {
+            throw new InsufficientCreditsException();
+        }
     }
 
     @Transactional(readOnly = true)

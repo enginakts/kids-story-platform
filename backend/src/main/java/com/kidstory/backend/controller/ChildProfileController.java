@@ -46,7 +46,7 @@ public class ChildProfileController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
-        service.deactivate(parentId(jwt), id);
+        service.remove(parentId(jwt), id);
     }
 
     private Long parentId(Jwt jwt) {

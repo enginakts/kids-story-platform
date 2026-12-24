@@ -91,7 +91,7 @@ public class AzureSpeechTtsClient implements TtsClient {
                 throw new KeyRejectedException("Azure Speech anahtarı reddedildi: HTTP " + status, status);
             }
             if (status == HttpStatus.TOO_MANY_REQUESTS.value() || status == HttpStatus.SERVICE_UNAVAILABLE.value()) {
-                throw new RateLimitedException("Azure Speech", OpenAiCompatibleLlmClient.retryAfter(e), status);
+                throw RateLimitedException.from("Azure Speech", e);
             }
             // Gövde log'a yazılmaz (metin çocuğun adını içerebilir); yalnızca durum kodu.
             throw new IllegalStateException("Azure Speech isteği başarısız: HTTP " + status);

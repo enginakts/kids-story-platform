@@ -19,6 +19,11 @@ public interface PaymentOrderRepository extends JpaRepository<PaymentOrder, Long
     @Query("SELECT o FROM PaymentOrder o WHERE o.orderNo = :orderNo")
     Optional<PaymentOrder> findForUpdate(String orderNo);
 
+    /** Ödenmiş paketlerin en yüksek çocuk sınırı; hiç satın alma yoksa null. */
+    @Query("SELECT max(i.creditPackage.maxChildProfiles) FROM PaymentOrder o JOIN o.items i WHERE o.parent.id = :parentId "
+            + "AND o.status = com.kidstory.backend.entity.PaymentOrder.Status.PAID")
+    Integer paidChildLimit(Long parentId);
+
     boolean existsByChannelAndProviderPaymentIdAndIdNot(PaymentOrder.Channel channel, String providerPaymentId, Long id);
 
     Optional<PaymentOrder> findByProviderToken(String token);

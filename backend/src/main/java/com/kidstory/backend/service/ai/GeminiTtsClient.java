@@ -107,7 +107,7 @@ public class GeminiTtsClient implements TtsClient {
             }
             // 429: ücretsiz kota (dakikalık/günlük) doldu; yönlendirici sıradaki sağlayıcıya geçer, iş sonra yeniden denenir.
             if (status == HttpStatus.TOO_MANY_REQUESTS.value() || status == HttpStatus.SERVICE_UNAVAILABLE.value()) {
-                throw new RateLimitedException("Gemini TTS", OpenAiCompatibleLlmClient.retryAfter(e), status);
+                throw RateLimitedException.from("Gemini TTS", e);
             }
             // Gövde log'a yazılmaz (metin çocuğun adını içerebilir); yalnızca durum kodu.
             throw new IllegalStateException("Gemini TTS isteği başarısız: HTTP " + status);

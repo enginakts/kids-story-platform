@@ -9,7 +9,7 @@
     <header class="page-head">
         <div>
             <h1 class="page-title">Masallar</h1>
-            <p class="page-lead">Son 100 masal. Onay bekleyenleri açıp okuyabilir, onaylayabilir ya da reddedebilirsiniz.</p>
+            <p class="page-lead">En yeniler önce. Onay bekleyenleri açıp okuyabilir, onaylayabilir ya da reddedebilirsiniz.</p>
         </div>
     </header>
     <nav class="filter-row" aria-label="Masal filtresi">
@@ -34,6 +34,11 @@
             </tbody>
         </table>
     </div>
+    <nav class="btn-row pager" aria-label="Sayfalar" th:if="${page.page > 1 or page.hasNext}">
+        <a class="btn btn-secondary btn-sm" th:if="${page.page > 1}" th:href="@{/admin/stories(filter=${filter},sayfa=${page.page - 1})}">Önceki</a>
+        <span class="hint" th:text="${page.page} + '. sayfa'">1. sayfa</span>
+        <a class="btn btn-secondary btn-sm" th:if="${page.hasNext}" th:href="@{/admin/stories(filter=${filter},sayfa=${page.page + 1})}">Sonraki</a>
+    </nav>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 </body>

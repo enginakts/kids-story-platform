@@ -14,13 +14,15 @@ public class ThrottledAuthenticationProvider implements AuthenticationProvider {
     private final LoginAttemptService attempts;
     private final String realm;
     private final Consumer<Authentication> onSuccess;
+    private final Consumer<String> onLocked;
 
     public ThrottledAuthenticationProvider(AuthenticationProvider delegate, LoginAttemptService attempts, String realm,
-                                           Consumer<Authentication> onSuccess) {
+                                           Consumer<Authentication> onSuccess, Consumer<String> onLocked) {
         this.delegate = delegate;
         this.attempts = attempts;
         this.realm = realm;
         this.onSuccess = onSuccess;
+        this.onLocked = onLocked;
     }
 
     @Override
@@ -35,7 +37,9 @@ public class ThrottledAuthenticationProvider implements AuthenticationProvider {
             onSuccess.accept(result);
             return result;
         } catch (BadCredentialsException e) {
-            attempts.recordFailure(realm, login);
+            if (attempts.recordFailure(realm, login)) {
+                onLocked.accept(login);
+            }
             throw e;
         }
     }

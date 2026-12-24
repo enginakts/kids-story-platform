@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-/** Masal sihirbazı. Serbest metin alanı yoktur; tüm seçimler listelerden gelir. */
+/** Masal sihirbazı. Seçimler listelerden gelir; tek serbest metin, ebeveynin isteğe bağlı kendi masalıdır (customStory). */
 public record StoryRequest(
         @NotNull(message = "Lütfen bir çocuk seçin") Long childId,
         @NotNull(message = "Lütfen bir ana karakter seçin") Long primaryCharacterId,
@@ -17,5 +17,7 @@ public record StoryRequest(
         @NotNull(message = "Lütfen masal uzunluğunu seçin") StoryEnums.Length length,
         boolean includeChild,
         /** V30: ebeveynin kendi yazdığı masal (isteğe bağlı). Sıkı denetimden geçer (CustomStoryGuard). */
-        @Size(max = 4000, message = "Masalınız en fazla 2000 karakter olabilir") String customStory) {
+        @Size(max = 4000, message = "Masalınız en fazla 2000 karakter olabilir") String customStory,
+        /** Sihirbazın bu gönderim için ürettiği anahtar: aynı istek yeniden gelirse ilk masal döner, ikinci kredi harcanmaz. */
+        @Size(max = 64) String requestId) {
 }

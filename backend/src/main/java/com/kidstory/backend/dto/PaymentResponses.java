@@ -22,7 +22,7 @@ public final class PaymentResponses {
      * listPrice: üstü çizili fiyat; yalnızca app.payments.show-list-price açıkken doludur.
      */
     public record Package(String code, String name, int storyCredits, String price, String pricePerCredit, String savings,
-                          String listPrice, String badge) {
+                          String listPrice, String badge, int maxChildProfiles) {
 
         public static Package of(CreditPackage p, int referenceUnitKurus, boolean showListPrice) {
             int credits = p.getStoryCredits();
@@ -30,7 +30,8 @@ public final class PaymentResponses {
             return new Package(p.getCode(), p.getName(), credits, money(p.getPriceKurus()),
                     money((p.getPriceKurus() + credits / 2) / credits),
                     savings > 0 ? money(savings) : null,
-                    showListPrice && p.getListPriceKurus() != null ? money(p.getListPriceKurus()) : null, p.getBadge());
+                    showListPrice && p.getListPriceKurus() != null ? money(p.getListPriceKurus()) : null, p.getBadge(),
+                    p.getMaxChildProfiles());
         }
     }
 

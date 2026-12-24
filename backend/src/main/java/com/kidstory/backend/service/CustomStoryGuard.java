@@ -57,6 +57,8 @@ public class CustomStoryGuard {
             "dövmek", "yumruk", "tokat", "tekme", "yarala", "kanlı", "kanlar", "kanıyor", "boğdu", "boğmak", "boğul", "işkence",
             "intihar", "rehin", "zehir", "saldır", "itip", "itti", "ezdi", "ezip", "hapset", "hapis", "kaçırıl", "kaçırdılar",
             "dayak", "acıt",
+            // ünsüz yumuşaması: "bıçağı", "kılıcı", "yumruğu"
+            "bıçağ", "kılıcı", "kılıcın", "yumruğ", "tokad", "dayağ", "salağ", "ahmağ", "çıplağ",
             // korku
             "canavar", "cadı", "hayalet", "zombi", "vampir", "iblis", "şeytan", "kâbus", "kabus", "korkunç", "dehşet", "lanet",
             // zorbalık, argo
@@ -95,7 +97,7 @@ public class CustomStoryGuard {
         if (text == null || text.isBlank()) {
             return Optional.empty();
         }
-        Matcher m = STRICT.matcher(text.toLowerCase(TR));
+        Matcher m = STRICT.matcher(InnocentPhrases.strip(text));
         return m.find() ? Optional.of(m.group()) : Optional.empty();
     }
 

@@ -28,6 +28,6 @@ export const saveChild = (input: ChildInput, id?: number) =>
     body: input,
   });
 
-/** Profil silinmez, pasife alınır: listeden çıkar, kaydedilmiş masallar kalır. */
+/** Profili ve bilgilerini kalıcı olarak siler; kaydedilmiş masallar kalır. */
 export const removeChild = (id: number) =>
   api<void>(`/api/v1/children/${id}`, { method: 'DELETE' });

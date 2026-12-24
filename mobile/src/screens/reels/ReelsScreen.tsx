@@ -38,7 +38,7 @@ import Button from '../../components/Button';
 import ScenePlayer from '../../media/ScenePlayer';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, night, radius, spacing, touch, type } from '../../theme';
-import { ReportDialog } from '../stories/StoryReaderScreen';
+import { ReportDialog } from '../stories/ReaderDialogs';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -387,8 +387,8 @@ const ReelPage = memo(
           >
             <Heart
               size={22}
-              color={reel.liked ? colors.coral : night.ink}
-              fill={reel.liked ? colors.coral : 'transparent'}
+              color={reel.liked ? colors.accent : night.ink}
+              fill={reel.liked ? colors.accent : 'transparent'}
             />
             <Text style={styles.actionText}>{reel.likes}</Text>
           </Pressable>

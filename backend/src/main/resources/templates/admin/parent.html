@@ -66,8 +66,8 @@
                             <button class="btn btn-secondary btn-sm" type="submit">Giriş kilidini kaldır</button>
                         </form>
                         <form th:action="@{/admin/parents/{id}/sign-out(id=${p.id})}" method="post"
-                              th:attr="data-confirm='Bu ebeveynin bütün mobil oturumları kapatılsın mı?'">
-                            <button class="btn btn-secondary btn-sm" type="submit" th:disabled="${p.openSessions == 0}">Mobil oturumları kapat</button>
+                              th:attr="data-confirm='Bu ebeveynin web ve mobildeki bütün oturumları kapatılsın mı?'">
+                            <button class="btn btn-secondary btn-sm" type="submit">Bütün oturumları kapat</button>
                         </form>
                         <form th:action="@{/admin/parents/{id}/active(id=${p.id})}" method="post"
                               th:attr="data-confirm=${p.active} ? ${p.email} + ' hesabını askıya almak istediğinize emin misiniz?' : null">
@@ -159,6 +159,25 @@
         </section>
     </div>
 
+    <section class="section" aria-labelledby="purchase-title">
+        <h2 id="purchase-title">Satın alınan paketler</h2>
+        <p class="empty-line" th:if="${#lists.isEmpty(purchases)}">Satın alma yok; ücretsiz planda.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(purchases)}">
+            <table class="data-table">
+                <thead><tr><th>Zaman</th><th>Paket</th><th class="num">Kredi</th><th class="num">Tutar</th><th>Durum</th></tr></thead>
+                <tbody>
+                <tr th:each="o : ${purchases}">
+                    <td th:text="${#temporals.format(o.at, 'dd.MM.yyyy HH:mm')}">zaman</td>
+                    <td><span th:text="${o.name}">Paket</span><br><small th:text="${o.orderNo}">MD-…</small></td>
+                    <td class="num" th:text="${o.credits}">30</td>
+                    <td class="num" th:text="${o.amount}">255 TL</td>
+                    <td th:text="${o.status}">Ödendi</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <section class="section" aria-labelledby="credit-title">
         <h2 id="credit-title">Kredi hareketleri</h2>
         <p class="empty-line" th:if="${#lists.isEmpty(credits)}">Hareket yok.</p>
@@ -214,6 +233,5 @@
     </section>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
-<script th:replace="~{app/confirm :: script}"></script>
 </body>
 </html>

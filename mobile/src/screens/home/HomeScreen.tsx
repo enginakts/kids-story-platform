@@ -20,6 +20,7 @@ import { listChildren, type Child } from '../../api/children';
 import { errorMessage } from '../../api/client';
 import {
   getLatestUnsaved,
+  getStoryCounts,
   listStories,
   type StorySummary,
 } from '../../api/stories';
@@ -67,6 +68,7 @@ type Data = {
   account: Account;
   children: Child[];
   stories: StorySummary[];
+  storyCount: number;
   latest: StorySummary | null;
 };
 
@@ -82,13 +84,20 @@ export default function HomeScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [account, children, stories, latest] = await Promise.all([
+      const [account, children, stories, counts, latest] = await Promise.all([
         getAccount(),
         listChildren(),
         listStories(),
+        getStoryCounts(),
         getLatestUnsaved(),
       ]);
-      setData({ account, children, stories, latest: latest ?? null });
+      setData({
+        account,
+        children,
+        stories,
+        storyCount: counts.saved,
+        latest: latest ?? null,
+      });
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
@@ -227,7 +236,7 @@ export default function HomeScreen() {
             {data.stories.length > RECENT ? (
               <Button
                 variant="text"
-                title={`Bütün masallar (${data.stories.length})`}
+                title={`Bütün masallar (${data.storyCount})`}
                 onPress={() =>
                   navigation.navigate('Tabs', { screen: 'Stories' })
                 }

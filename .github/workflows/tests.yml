@@ -1,0 +1,54 @@
+# Her gönderimde ve pull request'te backend ile mobil denetimleri çalışır.
+# Yalnızca uyarır: hata varsa GitHub'da kırmızı görünür ama gönderimi ya da birleştirmeyi engellemez.
+name: Testler
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testler-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # Gömülü PostgreSQL kullanılır; veritabanı servisi ya da gizli anahtar gerekmez
+      - run: ./mvnw -B -ntp test
+
+  mobil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Tip denetimi
+        run: npx tsc --noEmit
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: Testler
+        if: ${{ !cancelled() }}
+        run: npm test -- --ci

@@ -20,6 +20,8 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly fieldErrors: Record<string, string> = {},
+    /** Plan sınırı (PLAN_LIMIT) ya da biten kredi (NO_CREDITS); krediler ekranına yönlendirilir. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -31,6 +33,10 @@ export function errorMessage(e: unknown): string {
     ? e.message
     : 'Bir şeyler ters gitti. Lütfen tekrar deneyin.';
 }
+
+/** Ebeveynin planı yetmedi: paket seçilebilen krediler ekranı açılmalı. */
+export const needsPlan = (e: unknown): e is ApiError =>
+  e instanceof ApiError && (e.code === 'PLAN_LIMIT' || e.code === 'NO_CREDITS');
 
 type RefreshResult = 'ok' | 'rejected' | 'unreachable';
 
@@ -121,15 +127,17 @@ async function refresh(): Promise<RefreshResult> {
 function toError(status: number, text: string): ApiError {
   let message = 'Bir şeyler ters gitti. Lütfen tekrar deneyin.';
   let fieldErrors: Record<string, string> = {};
+  let code: string | undefined;
   try {
     const body = JSON.parse(text);
     if (typeof body?.detail === 'string' && body.detail) message = body.detail;
     if (body?.errors && typeof body.errors === 'object')
       fieldErrors = body.errors;
+    if (typeof body?.code === 'string') code = body.code;
   } catch {
     // gövde JSON değil
   }
-  return new ApiError(status, message, fieldErrors);
+  return new ApiError(status, message, fieldErrors, code);
 }
 
 /** api() dışındaki istekler (sahne resmi ve sesi) için güncel oturum başlığı. */

@@ -75,7 +75,7 @@ class ApiKeyAdminTests {
 
     @Test
     void autoDisabledKeyReopensWhenQuotaResetsButInvalidKeyDoesNot() {
-        states.autoDisable("gemini-tts", 1, 429, "Gemini TTS hız sınırına ulaşıldı");
+        states.autoDisable("gemini-tts", 1, 429, "Gemini TTS hız sınırına ulaşıldı", null);
         assertThat(states.usable("gemini-tts", 1)).isFalse();
         // Servis başına ayrı: aynı anahtar sahne bölmede açık kalır
         assertThat(states.usable("gemini", 1)).isTrue();
@@ -84,9 +84,29 @@ class ApiKeyAdminTests {
         assertThat(states.usable("gemini-tts", 1)).isTrue();
         assertThat(jdbc.queryForObject("SELECT enabled FROM api_key_states WHERE service = 'gemini-tts' AND slot = 1", Boolean.class)).isTrue();
 
-        states.autoDisable("murf", 2, 401, "Murf anahtarı reddedildi: HTTP 401");
+        states.autoDisable("murf", 2, 401, "Murf anahtarı reddedildi: HTTP 401", null);
         assertThat(jdbc.queryForObject("SELECT reenable_at IS NULL FROM api_key_states WHERE service = 'murf'", Boolean.class)).isTrue();
         assertThat(states.usable("murf", 2)).isFalse();
+    }
+
+    @Test
+    void exhaustedKeysAreShownInUsagePage() throws Exception {
+        jdbc.update("DELETE FROM api_key_events");
+        jdbc.update("UPDATE ai_providers_config SET is_active = TRUE WHERE provider_name = 'groq'");
+        for (int i = 0; i < 2; i++) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> registry.ring("groq").call(k -> {
+                throw new com.kidstory.backend.service.ai.RateLimitedException("Groq", 30);
+            }));
+        }
+        assertThat(jdbc.queryForList("SELECT kind FROM api_key_events ORDER BY id", String.class)).containsExactly("CLOSED", "CLOSED", "EXHAUSTED");
+        mvc.perform(get("/admin/usage").session(adminSession("testadmin", "TestAdmin123!"))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Groq: bütün anahtarların kotası doldu")))
+                .andExpect(content().string(containsString("Bütün anahtarlar")));
+        // Dakikalık sınır: günlüğe yazılmaz, anahtar kısa süre sonra açılır
+        jdbc.update("DELETE FROM api_key_states");
+        states.autoDisable("groq", 1, 429, "Groq", java.time.Duration.ofSeconds(20));
+        assertThat(jdbc.queryForObject("SELECT reenable_at < now() + interval '1 minute' FROM api_key_states WHERE service = 'groq'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM api_key_events", Integer.class)).isEqualTo(3);
     }
 
     @Test
@@ -113,9 +133,6 @@ class ApiKeyAdminTests {
     }
 
     private MockHttpSession adminSession(String username, String password) throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/admin/login").session(session).with(csrf()).param("username", username).param("password", password))
-                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/admin"));
-        return session;
+        return AdminLogin.session(mvc, username, password);
     }
 }

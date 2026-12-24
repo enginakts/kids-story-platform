@@ -15,7 +15,7 @@
     </th:block>
 
     <th:block th:if="${s.status == 'PENDING' or s.status == 'GENERATING'}">
-        <section class="card generating" role="status" aria-live="polite">
+        <section class="card generating" role="status" aria-live="polite" th:attr="data-wait-url=@{/app/stories/{id}/media-status(id=${s.id})}">
             <svg class="apple" aria-hidden="true"><use href="#apple"/></svg>
             <h1>Masalınız hazırlanıyor</h1>
             <p class="muted" th:text="${s.childName} + ' için ' + ${#strings.toLowerCase(s.theme)} + ' temalı bir masal yazılıyor. Masal hazır olunca bu sayfa kendiliğinden açılır.'">Yazılıyor.</p>
@@ -23,19 +23,7 @@
         <!-- Sayfa sürekli yenilenmez: durum arka planda yoklanır (önce 4 sn, bir dakikadan sonra 8 sn arayla);
              masal hazır ya da başarısız olunca sayfa bir kez yenilenir. Betik yoksa 15 sn'de bir yenilenir. -->
         <noscript><meta http-equiv="refresh" content="15"></noscript>
-        <script th:inline="javascript">
-            (function () {
-                var url = /*[[@{/app/stories/{id}/media-status(id=${s.id})}]]*/ "", started = Date.now();
-                function next() { setTimeout(poll, Date.now() - started > 60000 ? 8000 : 4000); }
-                function poll() {
-                    fetch(url, { headers: { "Accept": "application/json" }, credentials: "same-origin" })
-                        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-                        .then(function (d) { if (d.status === "PENDING" || d.status === "GENERATING") next(); else location.reload(); })
-                        .catch(next);
-                }
-                next();
-            })();
-        </script>
+        <script defer th:src="@{/js/story-wait.js}"></script>
     </th:block>
 
     <section class="card" th:if="${s.status == 'FAILED'}" role="alert">
@@ -83,14 +71,22 @@
                         <div class="save-pop-body" role="group" aria-labelledby="share-title">
                             <th:block th:if="${s.shareStatus == 'NONE'}">
                                 <h2 id="share-title">Keşfet'te paylaş</h2>
-                                <p><th:block th:unless="${s.saved}">Masal önce masallarınız arasına kaydedilir. </th:block>Ekibimiz onayladıktan sonra masal, mobil uygulamanın Keşfet akışında diğer ailelere görünür. Sizin adınız gösterilmez; çocuğunuzun adı masalda "Minik" olarak yazılır ve adını okuyan seslendirme paylaşılmaz. Paylaşımı istediğiniz zaman kaldırabilirsiniz.</p>
-                                <form class="btn-row" th:action="@{/app/stories/{id}/share(id=${s.id})}" method="post">
-                                    <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Paylaş</button>
+                                <p><th:block th:unless="${s.saved}">Masal önce masallarınız arasına kaydedilir. </th:block>Ekibimiz onayladıktan sonra masal, mobil uygulamanın Keşfet akışında diğer ailelere görünür. Sizin adınız gösterilmez. Paylaşımı istediğiniz zaman kaldırabilirsiniz; paylaşılırken masalın adı değiştirilemez.</p>
+                                <form class="form" th:action="@{/app/stories/{id}/share(id=${s.id})}" method="post">
+                                    <fieldset class="share-name" th:if="${detail.recipe.includeChild}">
+                                        <legend>Çocuğunuzun adı nasıl görünsün?</legend>
+                                        <label class="check"><input type="radio" name="showRealName" value="false" checked>
+                                            <span><strong>Adı gizle</strong> Yazıda ve seste "Minik" olarak geçer.</span></label>
+                                        <label class="check"><input type="radio" name="showRealName" value="true">
+                                            <span><strong>Gerçek adla paylaş</strong> <th:block th:text="'“' + ${s.childName} + '” adını'">Adını</th:block> bütün aileler görür ve duyar.</span></label>
+                                    </fieldset>
+                                    <div class="btn-row"><button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Paylaş</button></div>
                                 </form>
                             </th:block>
                             <th:block th:unless="${s.shareStatus == 'NONE'}">
                                 <h2 id="share-title" th:text="${s.shareStatus == 'PUBLISHED'} ? 'Bu masal Keşfet\'te yayında' : 'Paylaşım onay bekliyor'">Paylaşım</h2>
                                 <p th:text="${s.shareStatus == 'PUBLISHED'} ? 'Diğer aileler bu masalı Keşfet\'te okuyabiliyor. Paylaşımı kaldırırsanız masal Keşfet\'ten hemen kalkar ve beğenileri silinir; masallarınız arasında kalır.' : 'Ekibimiz onayladığında masal Keşfet\'te diğer ailelere görünecek. İsterseniz paylaşım isteğini geri alabilirsiniz.'">Açıklama</p>
+                                <p th:if="${detail.recipe.includeChild}" th:text="${s.shareRealName} ? 'Çocuğunuzun gerçek adı görünür.' : 'Çocuğunuzun adı gizli; masalda “Minik” olarak geçer.'">Ad gizli.</p>
                                 <form class="btn-row" th:action="@{/app/stories/{id}/unshare(id=${s.id})}" method="post">
                                     <button class="btn btn-secondary" type="submit" th:text="${s.shareStatus == 'PUBLISHED'} ? 'Paylaşımı kaldır' : 'Paylaşım isteğini geri al'">Geri al</button>
                                 </form>
@@ -102,6 +98,10 @@
                         <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="visually-hidden">Kaydedildi</span>
                         <span class="info-tip" id="saved-tip" role="tooltip" th:text="'Bu masal kaydedildi; ' + ${s.childName} + ' için masallar arasında.'">Bu masal kaydedildi.</span>
                     </button>
+                    <form th:if="${s.saved}" th:action="@{/app/stories/{id}/delete(id=${s.id})}" method="post"
+                          data-confirm="Bu masal, resimleri ve sesiyle birlikte kalıcı olarak silinsin mi? Geri alınamaz; harcanan kredi iade edilmez.">
+                        <button class="saved-info" type="submit" aria-label="Masalı sil" title="Masalı sil"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+                    </form>
                 </div>
             </header>
 

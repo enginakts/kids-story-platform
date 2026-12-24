@@ -12,7 +12,7 @@
     <header class="page-head">
         <div>
             <h1 class="page-title">API anahtarları</h1>
-            <p class="page-lead">Her servis önce birincil anahtarla çalışır; kapatılan ya da kotası dolan anahtarın yerine sıradaki yedek anahtar geçer. Yedek anahtarlar başka hesapların ücretsiz kotalarıdır. Bir servisin bütün anahtarları kapalıysa sıradaki sağlayıcı kullanılır.</p>
+            <p class="page-lead">Her servis bir anahtarı kotası dolana kadar kullanır, sonra sıradakine geçer; o da dolunca yeniden ilkine döner. Yedek anahtarlar başka hesapların ücretsiz kotalarıdır. Bir servisin bütün anahtarları kapalıysa sıradaki sağlayıcı kullanılır.</p>
         </div>
     </header>
 
@@ -24,7 +24,7 @@ GEMINI_API_KEY_2=…    # yedek (başka hesap)
 GROQ_API_KEY_2=…   MURF_API_KEY_2=…   FEATHERLESS_API_KEY_2=…
 CLOUDFLARE_API_TOKEN_2=…  CLOUDFLARE_ACCOUNT_ID_2=…
 AZURE_SPEECH_KEY_2=…      AZURE_SPEECH_REGION_2=…</code></pre>
-        <p class="muted">Kota ya da yetki hatası (HTTP 401, 402, 403, 429) alan anahtar otomatik kapanır. 402/429 ile kapananlar ücretsiz kotanın yenilendiği saatte kendiliğinden açılır (Gemini: TR 10:00/11:00, diğerleri: TR 03:00); geçersiz anahtar (401/403) ve sizin kapattıklarınız siz açana kadar kapalı kalır.</p>
+        <p class="muted">Kota ya da yetki hatası (HTTP 401, 402, 403, 429) alan anahtar otomatik kapanır; dakikalık hız sınırında yalnızca kısa süre dinlenir. 402/429 ile kapananlar ücretsiz kotanın yenilendiği saatte kendiliğinden açılır (Gemini: TR 10:00/11:00, diğerleri: TR 03:00); geçersiz anahtar (401/403) ve sizin kapattıklarınız siz açana kadar kapalı kalır.</p>
     </section>
 
     <section class="section" th:each="g : ${groups}" th:attr="aria-label=${g.title}">

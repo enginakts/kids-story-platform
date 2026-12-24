@@ -21,7 +21,7 @@ class ParentUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) {
         return parents.findByEmail(email.trim().toLowerCase(Locale.ROOT))
                 .map(p -> new AppUser(p.getId(), p.getEmail(), p.getFirstName(), p.getPasswordHash(),
-                        p.getRole().getName(), p.isActive()))
+                        p.getRole().getName(), p.isActive(), p.getSessionVersion()))
                 .orElseThrow(() -> new UsernameNotFoundException("Hesap bulunamadı"));
     }
 }

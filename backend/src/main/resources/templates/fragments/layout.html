@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#f2f0e4">
     <title th:text="${title} + ' · Masal Dünyası'">Masal Dünyası</title>
     <!-- Gizli başlangıç durumları yalnızca betik çalışıyorsa uygulanır; betik yoksa içerik görünür kalır. -->
-    <script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.motionReady)document.documentElement.classList.remove('js')},3000)</script>
+    <script th:src="@{/js/boot.js}"></script>
     <link rel="preload" th:href="@{/fonts/fraunces-latin.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" th:href="@{/fonts/lora-latin.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" th:href="@{/fonts/nunito-latin.woff2}" as="font" type="font/woff2" crossorigin>
@@ -17,6 +17,7 @@
     <script defer th:src="@{/js/vendor/motion-14.6.0.min.js}"></script>
     <script defer th:src="@{/js/motion.js}"></script>
     <script defer th:src="@{/js/nav.js}"></script>
+    <script defer th:src="@{/js/forms.js}"></script>
 </head>
 <body>
 
@@ -149,7 +150,8 @@
     <span th:if="${param.verificationSent}">Doğrulama bağlantısı gönderildi. Gelen kutunuzu ve gereksiz (spam) klasörünü kontrol edin.</span>
     <span th:if="${param.verificationFailed}">E-posta şu anda gönderilemedi. Lütfen biraz sonra tekrar deneyin.</span>
     <!-- null-güvenli: iki parametre de yokken "or" ifadesi null'ı boolean'a çeviremez (500 hatası) -->
-    <span th:if="${param.verificationSent == null and param.verificationFailed == null}">E-posta adresinizi doğrulayın; masal oluşturmak için gerekiyor.</span>
+    <span th:if="${verificationWait}" th:text="${verificationWait}">Biraz sonra yeniden isteyebilirsiniz.</span>
+    <span th:if="${param.verificationSent == null and param.verificationFailed == null and verificationWait == null}">E-posta adresinizi doğrulayın; masal oluşturmak için gerekiyor.</span>
     <form th:action="@{/app/verify-email/resend}" method="post"><button class="btn btn-ghost btn-sm" type="submit">
         <svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>Bağlantıyı yeniden gönder</button></form>
 </div>
@@ -184,24 +186,6 @@
     </figure>
     <p class="folio" aria-hidden="true" th:text="${plateFolio} ?: '12'">12</p>
 </div>
-
-<!-- Hızlı giriş: YALNIZCA geliştirme ortamında görünür (QuickLoginAdvice, "dev" profili). Hesaplar application-dev.properties'tedir.
-     Her düğme küçük bir form: JavaScript gerekmez, CSRF anahtarı Thymeleaf tarafından eklenir. Üretimde liste yoktur ve kutu çizilmez. -->
-<section th:fragment="quickLogin(accounts, action)" class="quick-login" th:if="${accounts != null and !#lists.isEmpty(accounts)}" aria-labelledby="quick-title">
-    <h2 id="quick-title">Hızlı giriş</h2>
-    <p class="quick-note">Geliştirme ortamı: tek tıkla test hesabıyla girin. Bu kutu canlı sitede görünmez.</p>
-    <div class="quick-grid">
-        <form th:each="a : ${accounts}" th:action="@{${action}}" method="post">
-            <input type="hidden" name="username" th:value="${a.login}">
-            <input type="hidden" name="password" th:value="${a.password}">
-            <button type="submit" class="quick-btn">
-                <svg class="apple" aria-hidden="true"><use href="#apple"/></svg>
-                <span class="quick-text"><strong th:text="${a.label}">Hesap</strong><small th:text="${a.login}">e-posta</small></span>
-                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
-            </button>
-        </form>
-    </div>
-</section>
 
 <footer th:fragment="footer" class="site-footer">
     <p>Masal Dünyası · 3-7 yaş için güvenli, ebeveyn denetimli masallar · Gökten üç elma düştü.</p>

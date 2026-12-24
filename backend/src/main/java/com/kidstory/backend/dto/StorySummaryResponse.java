@@ -9,7 +9,7 @@ import java.time.Instant;
 public record StorySummaryResponse(Long id, String title, String status, String statusLabel, String theme,
                                    String childName, int totalScenes, Instant createdAt, boolean audioReady,
                                    boolean coverReady, boolean saved, Instant expiresAt, boolean favorite,
-                                   String shareStatus) {
+                                   String shareStatus, boolean shareRealName) {
 
     public static StorySummaryResponse from(Story s) {
         return from(s, false);
@@ -40,7 +40,7 @@ public record StorySummaryResponse(Long id, String title, String status, String 
     /** favorite: ebeveyn masalı favorilerine eklemiş (yalnızca kaydedilmiş masallar favori olabilir). */
     public static StorySummaryResponse from(Story s, boolean audioReady, boolean favorite) {
         return new StorySummaryResponse(s.getId(), s.getTitle(), s.getStatus().name(), StoryCatalog.status(s.getStatus()),
-                StoryCatalog.theme(s.getTheme()), s.getChild() == null ? null : s.getChild().getName(), s.getTotalScenes(), s.getCreatedAt(), audioReady,
-                s.getCoverImageUrl() != null, s.getSavedAt() != null, StoryRetention.expiresAt(s), favorite, shareStatus(s));
+                StoryCatalog.theme(s.getTheme()), s.displayChildName(), s.getTotalScenes(), s.getCreatedAt(), audioReady,
+                s.getCoverImageUrl() != null, s.getSavedAt() != null, StoryRetention.expiresAt(s), favorite, shareStatus(s), s.isShareRealName());
     }
 }

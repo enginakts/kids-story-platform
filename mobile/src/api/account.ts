@@ -1,4 +1,4 @@
-import { api, startSession, type AuthResponse } from './client';
+import { api } from './client';
 
 /** Backend: AccountResponse. */
 export type Account = {
@@ -27,18 +27,12 @@ export const updateName = (firstName: string, lastName: string) =>
     body: { firstName, lastName },
   });
 
-/** Bütün mobil oturumlar kapanır; yanıttaki yeni belirteçlerle bu cihaz oturumda kalır. */
-export async function changePassword(
-  currentPassword: string,
-  newPassword: string,
-) {
-  await startSession(
-    await api<AuthResponse>('/api/v1/account/password', {
-      method: 'POST',
-      body: { currentPassword, newPassword },
-    }),
-  );
-}
+/** Bu telefon dahil bütün oturumlar kapanır; yeni parolayla yeniden giriş yapılır. */
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  api<void>('/api/v1/account/password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  });
 
 /** Ödeme ve fatura için telefon ve adres. */
 export type BillingContact = { phone: string; city: string; address: string };

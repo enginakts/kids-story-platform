@@ -1,18 +1,9 @@
 package com.kidstory.backend.service;
 
+import com.kidstory.backend.dto.PasswordBytes;
 import com.kidstory.backend.exception.FieldValidationException;
 import com.kidstory.backend.exception.NotFoundException;
-import com.kidstory.backend.repository.RefreshTokenRepository;
 import com.kidstory.backend.security.LoginAttemptService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -21,6 +12,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Ebeveyn profili (/app/profile): hesap bilgileri, parola değiştirme, veri dışa aktarma (KVKK) ve hesabı silme.
@@ -30,8 +30,8 @@ import java.util.Map;
  * olarak kalır, kişisel veri içermez ve ebeveynle bağı kopar (V23). Dosyalar (görsel, ses, karakter portresi) işlem
  * başarıyla bittikten sonra diskten silinir; işlem geri alınırsa hiçbir dosyaya dokunulmaz.
  * Yapay zekâ kullanım kayıtları (ai_usage_events) kişisel veri içermez; masal bağlantısı kopar ve anonim kalır (karar).
- * Yayımlanmış masallar (Keşfet) silinmez, sahipsiz kalır (V15): çocuğun adı metinlerde nötr bir adla değiştirilir ve
- * adı içeren seslendirmeler silinir; sahne resimleri kalır (çocuk resimlerde zaten adsız "a small child" olarak çizilir).
+ * Yayımlanmış masallar (Keşfet) silinmez, sahipsiz kalır (V15): çocuğun adı metinlerde nötr bir adla değiştirilir (gerçek
+ * adla paylaşılmış olsa da), ebeveynin yazdığı metin ve adı içeren seslendirmeler silinir; sahne resimleri kalır (çocuk resimlerde zaten adsız "a small child" olarak çizilir).
  */
 @Slf4j
 @Service
@@ -45,9 +45,10 @@ public class ProfileService {
 
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
-    private final RefreshTokenRepository refreshTokens;
+    private final RefreshTokenService refreshTokens;
     private final LoginAttemptService loginAttempts;
     private final MediaStorage storage;
+    private final ApplicationEventPublisher events;
 
     public record Overview(String firstName, String lastName, String email, Instant memberSince, long children, long stories) {
     }
@@ -82,20 +83,21 @@ public class ProfileService {
         jdbc.update("UPDATE parents SET first_name = ?, last_name = ?, updated_at = now() WHERE id = ?", first, last, parentId);
     }
 
-    /** Mevcut parola doğrulanır; yeni parola kayıttaki kurala uyar (8-72 karakter). Mobil oturumlar kapatılır. */
+    /** Mevcut parola doğrulanır; yeni parola kayıttaki kurala uyar (8-72 karakter). Bu cihaz dahil bütün oturumlar (web ve mobil) kapatılır. */
     @Transactional
     public void changePassword(Long parentId, String currentPassword, String newPassword) {
-        if (!passwordMatches(parentId, currentPassword)) {
-            throw new FieldValidationException("currentPassword", "Mevcut parola yanlış");
-        }
+        confirmPassword(parentId, currentPassword, "currentPassword", "Mevcut parola yanlış");
         if (newPassword == null || newPassword.length() < 8 || newPassword.length() > 72) {
             throw new FieldValidationException("newPassword", "Yeni parola 8-72 karakter olmalıdır");
+        }
+        if (!PasswordBytes.Validator.fits(newPassword)) {
+            throw new FieldValidationException("newPassword", PasswordBytes.MESSAGE);
         }
         if (passwordMatches(parentId, newPassword)) {
             throw new FieldValidationException("newPassword", "Yeni parola mevcut parolayla aynı olamaz");
         }
         jdbc.update("UPDATE parents SET password_hash = ?, updated_at = now() WHERE id = ?", passwordEncoder.encode(newPassword), parentId);
-        refreshTokens.revokeAll(parentId, Instant.now());
+        refreshTokens.revokeAll(parentId);
     }
 
     /**
@@ -115,7 +117,7 @@ public class ProfileService {
         List<Map<String, Object>> children = new ArrayList<>();
         jdbc.query("""
                 SELECT id, name, age, favorite_animals, favorite_colors, special_interests
-                FROM child_profiles WHERE parent_id = ? AND is_active ORDER BY created_at""", rs -> {
+                FROM child_profiles WHERE parent_id = ? ORDER BY created_at""", rs -> {
             Map<String, Object> c = new LinkedHashMap<>();
             c.put("takmaAd", rs.getString("name"));
             c.put("yas", rs.getInt("age"));
@@ -126,6 +128,7 @@ public class ProfileService {
             children.add(c);
         }, parentId);
         out.put("cocuklar", children);
+        out.put("kaldirilanCocuklarinMasallari", stories(parentId, null));
         out.put("siparisler", jdbc.query("""
                 SELECT order_no, status, channel, amount_kurus, currency, created_at
                 FROM payment_orders WHERE parent_id = ? ORDER BY created_at""", (rs, i) -> {
@@ -152,19 +155,23 @@ public class ProfileService {
         return out;
     }
 
-    private List<Map<String, Object>> stories(Long parentId, long childId) {
+    /** childId null ise kaldırılmış çocuk profillerinden kalan masallar. */
+    private List<Map<String, Object>> stories(Long parentId, Long childId) {
         List<Map<String, Object>> list = new ArrayList<>();
         jdbc.query("""
-                SELECT id, title, theme, created_at FROM stories
-                WHERE parent_id = ? AND child_id = ? ORDER BY created_at""", rs -> {
+                SELECT id, title, theme, custom_story, created_at FROM stories
+                WHERE parent_id = ? AND child_id IS NOT DISTINCT FROM ? ORDER BY created_at""", rs -> {
             Map<String, Object> s = new LinkedHashMap<>();
             s.put("baslik", rs.getString("title"));
             s.put("tema", StoryCatalog.theme(com.kidstory.backend.entity.StoryEnums.Theme.valueOf(rs.getString("theme"))));
             s.put("tarih", rs.getTimestamp("created_at").toInstant().toString());
+            if (rs.getString("custom_story") != null) {
+                s.put("yazdiginizMasal", rs.getString("custom_story"));
+            }
             s.put("sahneler", jdbc.queryForList(
                     "SELECT scene_text FROM story_scenes WHERE story_id = ? ORDER BY scene_number", String.class, rs.getLong("id")));
             list.add(s);
-        }, parentId, childId);
+        }, parentId, childId == null ? new org.springframework.jdbc.core.SqlParameterValue(java.sql.Types.BIGINT, null) : childId);
         return list;
     }
 
@@ -178,9 +185,7 @@ public class ProfileService {
         if (!word.equals("SİL") && !word.equals("SIL")) {
             throw new FieldValidationException("confirmWord", "Onaylamak için SİL yazın");
         }
-        if (!passwordMatches(parentId, password)) {
-            throw new FieldValidationException("password", "Parola yanlış");
-        }
+        confirmPassword(parentId, password, "password", "Parola yanlış");
         purge(parentId);
     }
 
@@ -215,7 +220,7 @@ public class ProfileService {
         if (deleted != 1) {
             throw new NotFoundException("Hesap bulunamadı");
         }
-        loginAttempts.reset("parent", email);
+        loginAttempts.resetParent(email);
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -234,22 +239,24 @@ public class ProfileService {
      */
     private List<String> anonymizePublished(Long parentId) {
         List<Map<String, Object>> published = jdbc.queryForList("""
-                SELECT s.id, s.title, s.personalized_used, c.name AS child_name
-                FROM stories s JOIN child_profiles c ON c.id = s.child_id
+                SELECT s.id, s.title, s.personalized_used, s.share_real_name, s.child_name, c.name AS current_child_name
+                FROM stories s LEFT JOIN child_profiles c ON c.id = s.child_id
                 WHERE s.parent_id = ? AND s.published_at IS NOT NULL""", parentId);
         List<String> audio = new ArrayList<>();
         for (Map<String, Object> row : published) {
             long storyId = ((Number) row.get("id")).longValue();
-            String name = (String) row.get("child_name");
-            if (Boolean.TRUE.equals(row.get("personalized_used")) && name != null && !name.isBlank()) {
-                String n = name.strip();
-                jdbc.update("UPDATE stories SET title = ? WHERE id = ?",
-                        ChildNamePersonalizer.apply((String) row.get("title"), n, NEUTRAL_NAME), storyId);
+            // Masaldaki ad ve (profil sonradan yeniden adlandırıldıysa) bugünkü ad; gerçek adla paylaşılmış olsa da silinir
+            String[] names = {(String) row.get("child_name"), (String) row.get("current_child_name")};
+            boolean personalized = Boolean.TRUE.equals(row.get("personalized_used"));
+            boolean realName = Boolean.TRUE.equals(row.get("share_real_name"));
+            jdbc.update("UPDATE stories SET title = ?, child_name = NULL, share_real_name = FALSE, custom_story = NULL WHERE id = ?",
+                    ReelService.anonymize((String) row.get("title"), names), storyId);
+            if (personalized) {
                 for (Map<String, Object> scene : jdbc.queryForList(
                         "SELECT id, scene_text, voice_text FROM story_scenes WHERE story_id = ?", storyId)) {
                     jdbc.update("UPDATE story_scenes SET scene_text = ?, voice_text = ? WHERE id = ?",
-                            ChildNamePersonalizer.apply((String) scene.get("scene_text"), n, NEUTRAL_NAME),
-                            ChildNamePersonalizer.apply((String) scene.get("voice_text"), n, NEUTRAL_NAME),
+                            ReelService.anonymize((String) scene.get("scene_text"), names),
+                            ReelService.anonymize((String) scene.get("voice_text"), names),
                             scene.get("id"));
                 }
             }
@@ -258,8 +265,28 @@ public class ProfileService {
             jdbc.update("UPDATE story_scenes SET audio_url = NULL, audio_duration_seconds = NULL, timestamps_json = NULL WHERE story_id = ?",
                     storyId);
             jdbc.update("DELETE FROM generation_jobs WHERE story_id = ? AND job_type = 'SCENE_AUDIO'", storyId);
+            if (personalized && realName) {
+                // Gerçek adı okuyan ses silindi: Keşfet'te adı "Minik" okunan ses hazırlanır
+                jdbc.update("INSERT INTO generation_jobs (story_id, scene_id, job_type) SELECT story_id, id, 'REEL_AUDIO' FROM story_scenes "
+                        + "WHERE story_id = ? AND reel_audio_url IS NULL", storyId);
+            }
         }
         return audio;
+    }
+
+    /** Açık oturumda parola onayı da giriş gibi kilitlenir: oturumu ele geçiren biri parolayı deneyerek bulamasın. */
+    private void confirmPassword(Long parentId, String raw, String field, String wrongMessage) {
+        String email = overview(parentId).email();
+        if (loginAttempts.isLocked(LoginAttemptService.PARENT_CONFIRM, email)) {
+            throw new FieldValidationException(field, "Çok fazla hatalı deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.");
+        }
+        if (!passwordMatches(parentId, raw)) {
+            if (raw != null && !raw.isEmpty() && loginAttempts.recordFailure(LoginAttemptService.PARENT_CONFIRM, email)) {
+                events.publishEvent(new ParentLockedEvent(email));
+            }
+            throw new FieldValidationException(field, wrongMessage);
+        }
+        loginAttempts.reset(LoginAttemptService.PARENT_CONFIRM, email);
     }
 
     private boolean passwordMatches(Long parentId, String raw) {

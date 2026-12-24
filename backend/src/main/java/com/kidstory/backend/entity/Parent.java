@@ -42,6 +42,10 @@ public class Parent extends CreatedEntity {
     @Column(name = "is_email_verified", nullable = false)
     private boolean emailVerified;
 
+    /** Artınca bütün açık oturumlar kapanır. Yalnızca RefreshTokenService.revokeAll değiştirir. */
+    @Column(name = "session_version", insertable = false, updatable = false)
+    private int sessionVersion;
+
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 

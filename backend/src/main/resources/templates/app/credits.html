@@ -10,11 +10,13 @@
     <header class="page-head">
         <div>
             <h1 class="page-title">Kredilerim</h1>
-            <p class="page-lead">Her masal 1 kredidir. <strong th:if="${wallet}" th:text="'Kalan masal krediniz: ' + ${wallet.storyCreditBalance}">Kalan masal krediniz: 3</strong></p>
+            <p class="page-lead">Her masal 1 kredidir. <strong th:if="${wallet}" th:text="'Kalan masal krediniz: ' + ${wallet.storyCreditBalance}">Kalan masal krediniz: 3</strong>
+                <span th:text="'Planınızda en çok ' + ${childLimit} + ' çocuk profili olabilir.'">En çok 2 çocuk.</span></p>
         </div>
     </header>
 
     <p class="alert alert-danger" role="alert" th:if="${problem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${problem}">Hata.</span></p>
+    <p class="alert alert-info" role="status" th:if="${limitProblem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${limitProblem}">Sınır.</span></p>
     <p class="alert alert-info" th:unless="${available}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Satış yakında. Kredi paketleri çok yakında burada olacak.</span></p>
     <th:block th:if="${available}">
         <div th:replace="~{fragments/layout :: verifyBanner}"></div>
@@ -33,6 +35,7 @@
                 <p class="package-price"><strong th:text="${p.price}">255 TL</strong>
                     <s th:if="${p.listPrice}" th:text="${p.listPrice}">300 TL</s></p>
                 <p th:text="${p.storyCredits} + ' Kredi · ' + ${p.storyCredits} + ' Masal'">30 Kredi · 30 Masal</p>
+                <p class="hint" th:text="'En çok ' + ${p.maxChildProfiles} + ' çocuk profili'">En çok 5 çocuk profili</p>
                 <p class="hint" th:text="'Masal başına ' + ${p.pricePerCredit} + (${p.savings} ? ' · ' + ${p.savings} + ' tasarruf' : '')">Masal başına 8,50 TL · 45 TL tasarruf</p>
                 <form th:action="@{/app/credits}" method="post" data-once>
                     <input type="hidden" name="packageCode" th:value="${p.code}">
@@ -63,17 +66,5 @@
     </section>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
-<script>
-    // Çift tıklamada ikinci sipariş açılmasın; geri tuşuyla dönülünce düğmeler yeniden açılır
-    document.querySelectorAll('form[data-once]').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-            if (form.dataset.sent) { e.preventDefault(); return; }
-            form.dataset.sent = '1';
-        });
-    });
-    window.addEventListener('pageshow', function () {
-        document.querySelectorAll('form[data-once]').forEach(function (form) { delete form.dataset.sent; });
-    });
-</script>
 </body>
 </html>

@@ -81,11 +81,11 @@ public class StoryAudioService {
 
     /**
      * Masal Keşfet'te yayına girince çağrılır (açık bir işlem içinde): her sahnenin Keşfet'te çalınacak sesi hazırlanır.
-     * Kişiselleştirilmiş masalda adı "Minik" okunan ayrı ses (REEL_AUDIO), diğerlerinde eksik asıl ses (SCENE_AUDIO).
+     * Adı gizlenen kişiselleştirilmiş masalda adı "Minik" okunan ayrı ses (REEL_AUDIO), diğerlerinde eksik asıl ses (SCENE_AUDIO).
      */
     public int enqueueForReels(Story story) {
         List<StoryScene> list = scenes.findByStoryIdOrderBySceneNumberAsc(story.getId());
-        if (!story.isPersonalizedUsed()) {
+        if (!story.isPersonalizedUsed() || story.isShareRealName()) {
             return enqueue(story, list);
         }
         Map<Long, GenerationJob.Status> latest = latestJobs(story.getId(), GenerationJob.Type.REEL_AUDIO);
@@ -122,8 +122,9 @@ public class StoryAudioService {
         Story story = job.getStory();
         boolean reel = job.getJobType() == GenerationJob.Type.REEL_AUDIO;
         String text = scene.getVoiceText();
-        if (reel && story.getChild() != null) {
-            text = ReelService.anonymize(text, story.getChild().getName()); // çocuğun adı Keşfet sesinde okunmaz
+        if (reel) {
+            // çocuğun adı Keşfet sesinde okunmaz
+            text = ReelService.anonymize(text, story.getChildName(), story.getChild() == null ? null : story.getChild().getName());
         }
         return new Prepared(jobId, scene.getId(), story.getId(), scene.getSceneNumber(), spoken(text),
                 speed(story.getNarrationStyle()), planner.assign(story.getId()), job.getAttemptCount() >= job.getMaxAttempts(), reel);

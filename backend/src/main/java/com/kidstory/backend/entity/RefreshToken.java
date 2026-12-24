@@ -1,10 +1,10 @@
 package com.kidstory.backend.entity;
 
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
-
-import java.time.Instant;
 
 @Getter @Setter
 @Entity @Table(name = "refresh_tokens")
@@ -16,6 +16,10 @@ public class RefreshToken extends CreatedEntity {
 
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
+
+    /** Aynı girişten türeyen belirteçler aynı ailededir. */
+    @Column(name = "family_id", nullable = false, updatable = false)
+    private UUID familyId;
 
     @Column(name = "device_name", length = 100)
     private String deviceName;

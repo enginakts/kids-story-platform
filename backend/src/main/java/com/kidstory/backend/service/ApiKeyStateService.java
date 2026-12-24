@@ -1,18 +1,20 @@
 package com.kidstory.backend.service;
 
 import com.kidstory.backend.service.ai.ApiKeyStates;
-import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
-
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
 
 /**
  * Anahtar durumları (V22 api_key_states). Otomatik kapanan anahtar, sağlayıcının ücretsiz kotasının yenilendiği
@@ -20,6 +22,7 @@ import java.util.Map;
  * 401/403 (geçersiz anahtar) ve yöneticinin kapattığı anahtarlar kendiliğinden açılmaz.
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class ApiKeyStateService implements ApiKeyStates {
 
@@ -65,9 +68,12 @@ public class ApiKeyStateService implements ApiKeyStates {
     }
 
     @Override
-    public void autoDisable(String service, int slot, int status, String reason) {
+    public void autoDisable(String service, int slot, int status, String reason, Duration rest) {
         String text = cut(reasonText(status) + (reason == null ? "" : " · " + reason));
         Instant reenable = status == 401 || status == 403 ? null : nextReset(service, Instant.now());
+        if (rest != null && reenable != null) {
+            reenable = Instant.now().plus(rest);
+        }
         jdbc.update("""
                 INSERT INTO api_key_states (service, slot, enabled, disabled_by, disabled_reason, disabled_at, reenable_at, last_error, last_error_at)
                 VALUES (?, ?, FALSE, 'AUTO', ?, now(), ?, ?, now())
@@ -76,6 +82,43 @@ public class ApiKeyStateService implements ApiKeyStates {
                     disabled_reason = EXCLUDED.disabled_reason, disabled_at = now(), reenable_at = EXCLUDED.reenable_at,
                     last_error = EXCLUDED.last_error, last_error_at = now(), updated_at = now()""",
                 service, slot, text, reenable == null ? null : Timestamp.from(reenable), text);
+        if (rest == null) { // kısa dinlenmeler günlüğü doldurmaz
+            event(service, slot, "CLOSED", text, reenable);
+        }
+    }
+
+    @Override
+    public int current(String service) {
+        return jdbc.queryForList("SELECT slot FROM api_key_states WHERE service = ? AND last_used_at IS NOT NULL ORDER BY last_used_at DESC LIMIT 1",
+                Integer.class, service).stream().findFirst().orElse(0);
+    }
+
+    /** Bütün anahtarların kotası doldu: saatte bir kez günlüğe yazılır. */
+    @Override
+    public void exhausted(String service, String reason) {
+        Boolean known = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM api_key_events WHERE service = ? AND kind = 'EXHAUSTED' "
+                + "AND created_at > now() - interval '1 hour')", Boolean.class, service);
+        if (Boolean.TRUE.equals(known)) {
+            return;
+        }
+        log.error("{}: açık API anahtarı kalmadı, bütün anahtarların kotası doldu ya da kapalı", service);
+        Timestamp first = jdbc.queryForObject("SELECT min(reenable_at) FROM api_key_states WHERE service = ? AND NOT enabled", Timestamp.class, service);
+        event(service, null, "EXHAUSTED", reason == null ? "Açık anahtar yok" : cut(reason), instant(first));
+    }
+
+    private void event(String service, Integer slot, String kind, String reason, Instant reopenAt) {
+        jdbc.update("INSERT INTO api_key_events (service, slot, kind, reason, reopen_at) VALUES (?, ?, ?, ?, ?)",
+                service, slot, kind, reason, reopenAt == null ? null : Timestamp.from(reopenAt));
+    }
+
+    /** Kota günlüğünün bir satırı; slot null ise servisin bütün anahtarları. */
+    public record Event(String service, Integer slot, String reason, Instant reopenAt, Instant at) {
+    }
+
+    public List<Event> events(int limit) {
+        return jdbc.query("SELECT service, slot, reason, reopen_at, created_at FROM api_key_events ORDER BY created_at DESC, id DESC LIMIT ?",
+                (r, i) -> new Event(r.getString(1), (Integer) r.getObject(2), r.getString(3), instant(r.getTimestamp(4)),
+                        instant(r.getTimestamp(5))), limit);
     }
 
     /** Yönetici açar/kapatır. Açınca otomatik kapanma bilgisi silinir; kapatınca kendiliğinden açılmaz. */

@@ -20,6 +20,8 @@ export type StorySummary = {
   favorite?: boolean;
   /** Reels paylaşımı: NONE, PENDING (onay bekliyor), PUBLISHED (akışta), REJECTED. */
   shareStatus?: ShareStatus;
+  /** Paylaşılırken çocuğun gerçek adı görünür. */
+  shareRealName?: boolean;
 };
 
 export type ShareStatus = 'NONE' | 'PENDING' | 'PUBLISHED' | 'REJECTED';
@@ -101,9 +103,15 @@ export const listLocations = () => api<Location[]>('/api/v1/locations');
 export const getStoryOptions = () =>
   api<StoryOptions>('/api/v1/stories/options');
 
+/** Gönderim anahtarı: aynı anahtarla ve aynı seçimlerle yeniden gönderilen istek ikinci masal açmaz, ikinci kredi harcamaz. */
+export const newRequestId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 /** 1 kredi harcar; masal arka planda hazırlanır, durumu getStory ile izlenir. */
-export const createStory = (input: StoryInput) =>
-  api<StorySummary>('/api/v1/stories', { method: 'POST', body: input });
+export const createStory = (input: StoryInput, requestId: string) =>
+  api<StorySummary>('/api/v1/stories', {
+    method: 'POST',
+    body: { ...input, requestId },
+  });
 export const getStory = (id: number) =>
   api<StoryDetail>(`/api/v1/stories/${id}`);
 export const saveStory = (id: number, title?: string) =>
@@ -114,24 +122,41 @@ export const saveStory = (id: number, title?: string) =>
 
 export const STORY_TITLE_MAX = 160;
 
+/** Listeler bu kadarlık sayfalarla gelir; daha az gelirse son sayfadır. */
+export const STORY_PAGE_SIZE = 20;
+export type StoryQuery = {
+  childId?: number;
+  favorites?: boolean;
+  /** 0'dan başlar. */
+  page?: number;
+};
 /** Kaydedilmiş masallar, yeniden eskiye; childId verilirse yalnızca o çocuğunkiler. */
-export const listStories = (childId?: number) =>
-  api<StorySummary[]>(
-    childId === undefined
-      ? '/api/v1/stories'
-      : `/api/v1/stories?childId=${childId}`,
+export const listStories = ({ childId, favorites, page }: StoryQuery = {}) => {
+  const query = [
+    childId === undefined ? null : `childId=${childId}`,
+    favorites ? 'favorites=true' : null,
+    page ? `page=${page}` : null,
+  ].filter(Boolean);
+  return api<StorySummary[]>(
+    `/api/v1/stories${query.length ? `?${query.join('&')}` : ''}`,
   );
+};
+export type StoryCounts = { saved: number; favorites: number };
+export const getStoryCounts = () => api<StoryCounts>('/api/v1/stories/counts');
 /** Kaydedilmiş masalın başlığını değiştirir. */
 export const renameStory = (id: number, title: string) =>
   api<StorySummary>(`/api/v1/stories/${id}/title`, {
     method: 'PUT',
     body: { title },
   });
-/** Reels'te paylaşma isteği (yönetici onayından sonra yayına girer) ya da paylaşımı kaldırma. */
-export const setShared = (id: number, on: boolean) =>
+/** Keşfet'te paylaşma isteği (yönetici onayından sonra yayına girer). showRealName: çocuğun adı gizlenmesin. */
+export const shareStory = (id: number, showRealName: boolean) =>
   api<StorySummary>(`/api/v1/stories/${id}/share`, {
-    method: on ? 'POST' : 'DELETE',
+    method: 'POST',
+    body: { showRealName },
   });
+export const unshareStory = (id: number) =>
+  api<StorySummary>(`/api/v1/stories/${id}/share`, { method: 'DELETE' });
 /** Kaydedilmemiş en yeni masal; yoksa undefined (204). */
 export const getLatestUnsaved = () =>
   api<StorySummary | undefined>('/api/v1/stories/latest');
@@ -140,6 +165,9 @@ export const setFavorite = (id: number, on: boolean) =>
   api<StorySummary>(`/api/v1/stories/${id}/favorite`, {
     method: on ? 'PUT' : 'DELETE',
   });
+/** Kaydedilmiş masalı dosyalarıyla kalıcı olarak siler; paylaşılıyorsa Keşfet'ten kalkar. Kredi iade edilmez. */
+export const deleteStory = (id: number) =>
+  api<void>(`/api/v1/stories/${id}`, { method: 'DELETE' });
 /** Kaydedilmemiş masalı kalıcı olarak siler. */
 export const discardStory = (id: number) =>
   api<void>(`/api/v1/stories/${id}/discard`, { method: 'POST' });

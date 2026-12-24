@@ -114,7 +114,7 @@ public class MurfTtsClient implements TtsClient {
                 throw new KeyRejectedException(status == HttpStatus.PAYMENT_REQUIRED.value() ? "Murf karakter kotası bitti (HTTP 402)" : "Murf anahtarı reddedildi: HTTP " + status, status);
             }
             if (status == HttpStatus.TOO_MANY_REQUESTS.value() || status == HttpStatus.SERVICE_UNAVAILABLE.value()) {
-                throw new RateLimitedException("Murf", OpenAiCompatibleLlmClient.retryAfter(e), status);
+                throw RateLimitedException.from("Murf", e);
             }
             // 402: karakter kotası bitti. Gövde log'a yazılmaz (metin çocuğun adını içerebilir); yalnızca durum kodu.
             throw new IllegalStateException(status == HttpStatus.PAYMENT_REQUIRED.value()

@@ -9,6 +9,7 @@ import com.kidstory.backend.entity.StoryEnums;
 import com.kidstory.backend.exception.ConflictException;
 import com.kidstory.backend.exception.EmailNotVerifiedException;
 import com.kidstory.backend.exception.FieldValidationException;
+import com.kidstory.backend.exception.InsufficientCreditsException;
 import com.kidstory.backend.exception.NotFoundException;
 import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.service.BillingService;
@@ -18,6 +19,9 @@ import com.kidstory.backend.service.StoryAudioService;
 import com.kidstory.backend.service.StoryImageService;
 import com.kidstory.backend.service.StoryService;
 import jakarta.validation.Valid;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -34,10 +38,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequiredArgsConstructor
@@ -58,22 +59,45 @@ public class StoryPageController {
 
     /** Tüm masallar (eski ana ekran, "Kütüphanem"). */
     @GetMapping("/app/stories")
-    String dashboard(@AuthenticationPrincipal AppUser user, Model model) {
+    String dashboard(@AuthenticationPrincipal AppUser user, @RequestParam(defaultValue = "1") int sayfa, Model model) {
         model.addAttribute("user", user);
         model.addAttribute("emailVerified", stories.emailVerified(user.id()));
         model.addAttribute("wallet", billing.wallet(user.id()).orElse(null));
-        model.addAttribute("stories", stories.list(user.id()));
+        Shelf shelf = shelf(stories, user.id(), null, sayfa);
+        model.addAttribute("stories", shelf.stories());
+        model.addAttribute("nextPage", shelf.nextPage());
+        model.addAttribute("storyCount", stories.counts(user.id()).saved());
         return "app/dashboard";
+    }
+
+    /** Bir rafta görünen masallar; nextPage null ise devamı yoktur. */
+    record Shelf(List<StorySummaryResponse> stories, Integer nextPage) {
+    }
+
+    /** "Daha fazla": sayfa N, ilk N x 20 masalı gösterir; öncekiler ekranda kalır. */
+    static Shelf shelf(StoryService service, Long parentId, Long childId, int page) {
+        int shown = Math.clamp(page, 1, 100) * StoryService.PAGE_SIZE;
+        List<StorySummaryResponse> found = service.list(parentId, childId, false, 0, shown + 1);
+        return found.size() > shown ? new Shelf(found.subList(0, shown), shown / StoryService.PAGE_SIZE + 1) : new Shelf(found, null);
     }
 
     /** Sihirbaz. ?child=ID ile gelinirse o çocuk önceden seçilidir (çocuk bu ebeveynin değilse 404). */
     @GetMapping("/app/stories/new")
     String wizard(@AuthenticationPrincipal AppUser user,
-                  @RequestParam(required = false) Long child, Model model) {
+                  @RequestParam(required = false) Long child, Model model, RedirectAttributes redirect) {
+        if (billing.wallet(user.id()).filter(w -> w.getStoryCreditBalance() > 0).isEmpty()) {
+            return noCredits(redirect);
+        }
         if (child != null) model.addAttribute("lockedChild", ownedChild(user, child));
         model.addAttribute("form", new StoryRequest(child, null, List.of(), null, StoryEnums.Theme.SHARING,
-                StoryEnums.NarrationStyle.WARM, StoryEnums.Length.MEDIUM, true, null));
+                StoryEnums.NarrationStyle.WARM, StoryEnums.Length.MEDIUM, true, null,
+                java.util.UUID.randomUUID().toString()));
         return wizardPage(user, model);
+    }
+
+    private static String noCredits(RedirectAttributes redirect) {
+        redirect.addFlashAttribute("problem", new InsufficientCreditsException().getMessage());
+        return "redirect:/app/credits";
     }
 
     private ChildProfileResponse ownedChild(AppUser user, Long childId) {
@@ -87,7 +111,7 @@ public class StoryPageController {
     @PostMapping("/app/stories")
     String create(@AuthenticationPrincipal AppUser user, @Valid @ModelAttribute("form") StoryRequest form,
                   BindingResult result,
-                  @RequestParam(required = false) Long lockedChild, Model model) {
+                  @RequestParam(required = false) Long lockedChild, Model model, RedirectAttributes redirect) {
         if (lockedChild != null) model.addAttribute("lockedChild", ownedChild(user, lockedChild));
         if (!result.hasErrors()) {
             try {
@@ -96,6 +120,8 @@ public class StoryPageController {
                 return "redirect:/app/stories/" + story.id() + (lockedChild != null ? "?child=" + lockedChild : "");
             } catch (FieldValidationException e) {
                 result.rejectValue(e.getField(), "rule", e.getMessage());
+            } catch (InsufficientCreditsException e) {
+                return noCredits(redirect);
             } catch (ConflictException | EmailNotVerifiedException e) {
                 model.addAttribute("formError", e.getMessage());
             } catch (OptimisticLockingFailureException e) {
@@ -175,7 +201,7 @@ public class StoryPageController {
     /** "Bu masalı kaydet": kota sunucuda denetlenir; başlık düzeltilebilir. */
     @PostMapping("/app/stories/{id}/save")
     String save(@AuthenticationPrincipal AppUser user, @PathVariable Long id, @RequestParam(required = false) String title,
-                @RequestParam(required = false) Long child, org.springframework.web.servlet.mvc.support.RedirectAttributes redirect) {
+                @RequestParam(required = false) Long child, RedirectAttributes redirect) {
         try {
             StorySummaryResponse saved = found(() -> stories.save(user.id(), id, title));
             redirect.addFlashAttribute("notice", "Kaydedildi. Masal " + saved.childName() + " için masallar arasına eklendi.");
@@ -188,11 +214,12 @@ public class StoryPageController {
     /** Keşfet'te paylaş: kaydedilmemiş masal önce mevcut adıyla kaydedilir, sonra yönetici onayına gönderilir. */
     @PostMapping("/app/stories/{id}/share")
     String share(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
-                 org.springframework.web.servlet.mvc.support.RedirectAttributes redirect) {
+                 @RequestParam(defaultValue = "false") boolean showRealName,
+                 RedirectAttributes redirect) {
         try {
             StorySummaryResponse shared = found(() -> {
                 stories.save(user.id(), id, null);
-                return stories.share(user.id(), id);
+                return stories.share(user.id(), id, showRealName);
             });
             redirect.addFlashAttribute("notice", "PUBLISHED".equals(shared.shareStatus())
                     ? "Masal Keşfet'te yayında." : "Paylaşım isteği gönderildi; ekibimiz onaylayınca masal Keşfet'te görünecek.");
@@ -204,7 +231,7 @@ public class StoryPageController {
 
     @PostMapping("/app/stories/{id}/unshare")
     String unshare(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
-                   org.springframework.web.servlet.mvc.support.RedirectAttributes redirect) {
+                   RedirectAttributes redirect) {
         found(() -> stories.unshare(user.id(), id));
         redirect.addFlashAttribute("notice", "Paylaşım kaldırıldı; masal masallarınız arasında duruyor.");
         return "redirect:/app/stories/" + id;
@@ -213,7 +240,7 @@ public class StoryPageController {
     /** "Kaydetme": geçici masal silinir ve çocuğun sayfasına dönülür (5 sn'lik "Geri al" tarayıcıda, gönderimden önce). */
     @PostMapping("/app/stories/{id}/discard")
     String discard(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
-                   org.springframework.web.servlet.mvc.support.RedirectAttributes redirect) {
+                   RedirectAttributes redirect) {
         try {
             Long childId = found(() -> stories.discard(user.id(), id));
             redirect.addFlashAttribute("notice", "Masal kaydedilmedi ve silindi.");
@@ -224,14 +251,28 @@ public class StoryPageController {
         }
     }
 
+    /** "Masalı sil": onay penceresinden sonra masal ve dosyaları kalıcı olarak silinir. */
+    @PostMapping("/app/stories/{id}/delete")
+    String delete(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
+                  RedirectAttributes redirect) {
+        try {
+            Long childId = found(() -> stories.delete(user.id(), id));
+            redirect.addFlashAttribute("notice", "Masal silindi.");
+            return childId == null ? "redirect:/app/stories" : "redirect:/app/children/" + childId;
+        } catch (ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+            return "redirect:/app/stories/" + id;
+        }
+    }
+
     /** Masal kartındaki "Başlığı düzenle". back: dönülecek çocuk sayfası (yoksa tüm masallar). */
     @PostMapping("/app/stories/{id}/title")
     String rename(@AuthenticationPrincipal AppUser user, @PathVariable Long id, @RequestParam(required = false) String title,
-                  @RequestParam(required = false) Long back, org.springframework.web.servlet.mvc.support.RedirectAttributes redirect) {
+                  @RequestParam(required = false) Long back, RedirectAttributes redirect) {
         try {
             found(() -> { stories.rename(user.id(), id, title); return null; });
             redirect.addFlashAttribute("notice", "Başlık güncellendi.");
-        } catch (FieldValidationException e) {
+        } catch (FieldValidationException | ConflictException e) {
             redirect.addFlashAttribute("problem", e.getMessage());
         }
         return back != null ? "redirect:/app/children/" + back : "redirect:/app/stories";

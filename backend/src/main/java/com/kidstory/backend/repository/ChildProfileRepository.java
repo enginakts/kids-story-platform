@@ -9,6 +9,8 @@ import java.util.Optional;
 /** Tüm sorgular parentId içerir: veri izolasyonu depo düzeyinde zorunludur. */
 public interface ChildProfileRepository extends JpaRepository<ChildProfile, Long> {
 
+    long countByParentIdAndActiveTrue(Long parentId);
+
     List<ChildProfile> findByParentIdAndActiveTrueOrderByCreatedAtAsc(Long parentId);
 
     Optional<ChildProfile> findByIdAndParentIdAndActiveTrue(Long id, Long parentId);

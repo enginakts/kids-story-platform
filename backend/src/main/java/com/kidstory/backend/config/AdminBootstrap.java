@@ -13,9 +13,12 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** İlk yönetici, parola kod veya migration içinde olmadan ortam ayarlarından oluşturulur. */
+/**
+ * Süper yönetici, parola kod veya migration içinde olmadan ortam ayarlarından (ADMIN_USERNAME, ADMIN_EMAIL, ADMIN_PASSWORD)
+ * oluşturulur. Yalnızca etkin süper yönetici yoksa çalışır; var olan hesabın parolasına dokunmaz.
+ */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE) // geliştirme hesaplarından önce: ilk süper yönetici her zaman oluşturulur
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RequiredArgsConstructor
 class AdminBootstrap implements ApplicationRunner {
 
@@ -34,8 +37,11 @@ class AdminBootstrap implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (password.isBlank() || admins.count() > 0) {
+        if (password.isBlank() || admins.existsByActiveTrueAndRoleName(Role.SUPER_ADMIN)) {
             return;
+        }
+        if (username.isBlank() || email.isBlank() || password.length() < 10) {
+            throw new IllegalStateException("İlk yönetici için ADMIN_USERNAME, ADMIN_EMAIL ve en az 10 karakterlik ADMIN_PASSWORD verin");
         }
         Admin admin = new Admin();
         admin.setUsername(username);

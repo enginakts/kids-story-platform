@@ -24,9 +24,9 @@ public class AccountActivityService {
                 rs -> rs.next() ? rs.getString(1) : null, adminId);
     }
 
-    public boolean parentActive(long parentId) {
-        Boolean active = jdbc.query("SELECT is_active FROM parents WHERE id = ?",
-                rs -> rs.next() ? rs.getBoolean(1) : Boolean.FALSE, parentId);
-        return Boolean.TRUE.equals(active);
+    /** Etkin ebeveynin güncel oturum sürümü; hesap silinmiş ya da askıdaysa null. */
+    public Integer activeParentSession(long parentId) {
+        return jdbc.query("SELECT session_version FROM parents WHERE id = ? AND is_active",
+                rs -> rs.next() ? rs.getInt(1) : null, parentId);
     }
 }

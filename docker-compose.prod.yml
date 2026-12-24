@@ -1,0 +1,88 @@
+# Tek sunuculu yayın kurulumu: Caddy (HTTPS) -> uygulama -> PostgreSQL ve günlük yedek.
+# Kullanım: README.md, "Sunucuya kurulum". Ayarlar deploy/.env dosyasındadır (şablon: deploy/.env.example).
+#   docker compose --env-file deploy/.env -f docker-compose.prod.yml up -d --build
+name: masal-dunyasi
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?deploy/.env içine DOMAIN yazın}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      web:
+        ipv4_address: 172.30.0.2
+    depends_on:
+      app:
+        condition: service_healthy
+
+  app:
+    build: ./backend
+    restart: unless-stopped
+    env_file: deploy/.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: postgres
+      DB_PORT: 5432
+      APP_BASE_URL: https://${DOMAIN}
+      MEDIA_DIR: /media
+      # Ziyaretçinin gerçek IP'si yalnızca Caddy'nin yazdığı başlıktan okunur
+      TRUSTED_PROXIES: 172[.]30[.]0[.]2
+    volumes:
+      - media:/media
+    networks: [web, db]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: &db
+      POSTGRES_DB: ${DB_NAME:?}
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Her gün bir yedek alır; BACKUP_DIR'i ayrıca başka bir makineye kopyalayın
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      <<: *db
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    entrypoint: ["/bin/sh", "/backup.sh", "daily"]
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - media:/media:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    networks: [db]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  db:
+    internal: true
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

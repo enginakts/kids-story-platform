@@ -6,7 +6,11 @@ import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.security.LoginAttemptService;
 import com.kidstory.backend.security.SuspendedParentFilter;
 import com.kidstory.backend.security.ThrottledAuthenticationProvider;
+import com.kidstory.backend.service.ParentLockedEvent;
+import java.util.Map;
+import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -17,6 +21,7 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -24,12 +29,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
-import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
-import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
-
-import java.util.Map;
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
  * Dört ayrı güvenlik zinciri:
@@ -42,10 +47,11 @@ import java.util.Map;
 public class SecurityConfig {
 
     /**
-     * Sayfalar yalnızca kendi sunucumuzdan betik, stil, resim ve ses yükler. Satır içi betikler (sayfaya gömülü
-     * masal verisi) için 'unsafe-inline' gerekir; dış kaynak yine yüklenemez. Ödeme formu iyzico'ya yönlenir.
+     * Sayfalar yalnızca kendi sunucumuzdan betik, stil, resim ve ses yükler. Satır içi betik çalışmaz: sayfaya bir biçimde
+     * betik sızsa bile tarayıcı engeller; betikler static/js altındadır. Stil için 'unsafe-inline' gerekir (style="..."
+     * öznitelikleri). Ödeme formu iyzico'ya yönlenir.
      */
-    static final String CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+    static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             + "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; "
             + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; "
             + "form-action 'self' https://*.iyzipay.com";
@@ -58,15 +64,16 @@ public class SecurityConfig {
     @Bean
     AuthenticationProvider parentAuthProvider(@Qualifier("parentUserDetailsService") UserDetailsService service,
                                               PasswordEncoder encoder, LoginAttemptService attempts,
-                                              AccountActivityService activity) {
-        return throttled(service, encoder, attempts, activity, "parent");
+                                              AccountActivityService activity, ApplicationEventPublisher events) {
+        return throttled(service, encoder, attempts, activity, LoginAttemptService.PARENT,
+                email -> events.publishEvent(new ParentLockedEvent(email)));
     }
 
     @Bean
     AuthenticationProvider adminAuthProvider(@Qualifier("adminUserDetailsService") UserDetailsService service,
                                              PasswordEncoder encoder, LoginAttemptService attempts,
                                              AccountActivityService activity) {
-        return throttled(service, encoder, attempts, activity, "admin");
+        return throttled(service, encoder, attempts, activity, "admin", username -> { });
     }
 
     @Bean
@@ -110,6 +117,7 @@ public class SecurityConfig {
                 .headers(SecurityConfig::browserHeaders)
                 .formLogin(f -> f.loginPage("/admin/login").defaultSuccessUrl("/admin", true)
                         .failureHandler(failureHandler("/admin/login")).permitAll())
+                .exceptionHandling(e -> e.accessDeniedHandler(expiredLoginForm("/admin/login")))
                 .logout(l -> l.logoutUrl("/admin/logout").logoutSuccessUrl("/admin/login?logout"))
                 .build();
     }
@@ -138,7 +146,7 @@ public class SecurityConfig {
                 .authenticationProvider(provider)
                 .addFilterBefore(new SuspendedParentFilter(activity), AuthorizationFilter.class)
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/", "/login", "/register", "/verify-email", "/kvkk", "/hesap-silme",
+                        .requestMatchers("/", "/health", "/login", "/register", "/verify-email", "/kvkk", "/hesap-silme",
                                 "/forgot-password", "/reset-password", "/css/**", "/fonts/**", "/js/**", "/img/**", "/error",
                                 "/library/images/*", "/video/**",
                                 "/nasil-calisir", "/ornek-masal", "/kahramanlar", "/mekan-ve-tema", "/guvenlik").permitAll()
@@ -147,13 +155,14 @@ public class SecurityConfig {
                 .headers(SecurityConfig::browserHeaders)
                 .formLogin(f -> f.loginPage("/login").defaultSuccessUrl("/app/children", true)
                         .failureHandler(failureHandler("/login")).permitAll())
+                .exceptionHandling(e -> e.accessDeniedHandler(expiredLoginForm("/login")))
                 .logout(Customizer.withDefaults())
                 .build();
     }
 
     private static AuthenticationProvider throttled(UserDetailsService service, PasswordEncoder encoder,
                                                     LoginAttemptService attempts, AccountActivityService activity,
-                                                    String realm) {
+                                                    String realm, Consumer<String> onLocked) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(service);
         provider.setPasswordEncoder(encoder);
         // Askıya alma ancak parola doğruysa söylenir; yanlış parolada hesabın durumu ele verilmez
@@ -164,12 +173,27 @@ public class SecurityConfig {
             }
         });
         return new ThrottledAuthenticationProvider(provider, attempts, realm,
-                auth -> activity.recordLogin(realm, ((AppUser) auth.getPrincipal()).id()));
+                auth -> activity.recordLogin(realm, ((AppUser) auth.getPrincipal()).id()), onLocked);
     }
 
     private static void browserHeaders(HeadersConfigurer<HttpSecurity> headers) {
         headers.contentSecurityPolicy(c -> c.policyDirectives(CSP))
                 .referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
+    }
+
+    /**
+     * Giriş sayfası uzun süre açık kaldıysa ya da sunucu yeniden başladıysa formdaki CSRF anahtarı geçersizdir. İstek yine
+     * reddedilir, ama hata sayfası yerine yeni anahtarlı giriş sayfası açılır. Diğer bütün retler 403 kalır.
+     */
+    private static AccessDeniedHandler expiredLoginForm(String loginPage) {
+        AccessDeniedHandler forbidden = new AccessDeniedHandlerImpl();
+        return (request, response, e) -> {
+            if (e instanceof CsrfException && request.getRequestURI().equals(request.getContextPath() + loginPage)) {
+                response.sendRedirect(request.getContextPath() + loginPage + "?expired");
+            } else {
+                forbidden.handle(request, response, e);
+            }
+        };
     }
 
     private static ExceptionMappingAuthenticationFailureHandler failureHandler(String loginPage) {

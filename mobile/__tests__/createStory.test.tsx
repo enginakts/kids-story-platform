@@ -63,6 +63,7 @@ const navigation = {
   isFocused: () => true,
   addListener: jest.fn((_: string, _run: () => void) => () => {}),
   goBack: jest.fn(),
+  navigate: jest.fn(),
   replace: jest.fn(),
   popToTop: jest.fn(),
 };
@@ -154,6 +155,7 @@ test('masal bir kez gönderilir ve bekleme ekranı açılır', async () => {
   });
   expect(posts).toEqual([
     {
+      requestId: expect.any(String),
       childId: 1,
       includeChild: true,
       primaryCharacterId: 10,
@@ -166,6 +168,36 @@ test('masal bir kez gönderilir ve bekleme ekranı açılır', async () => {
   ]);
   expect(navigation.replace).toHaveBeenCalledWith('StoryProgress', {
     storyId: 42,
+  });
+});
+
+test('bağlantı kopunca yeniden gönderim aynı anahtarı taşır; seçim değişirse yenilenir', async () => {
+  serve(base, () => {
+    throw new TypeError('Network request failed');
+  });
+  await wizard();
+  await toSummary();
+  await press('Masalı oluştur (1 kredi)');
+  await press('Masalı oluştur (1 kredi)');
+  await press('Yan karakterler: Leo, Fikri');
+  await press('Leo, Tavşan');
+  await press('Özete dön');
+  await press('Masalı oluştur (1 kredi)');
+  const ids = posts.map(p => (p as { requestId: string }).requestId);
+  expect(ids).toHaveLength(3);
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
+});
+
+test('kredi bitmişse krediler ekranı nedeniyle açılır', async () => {
+  serve(base, () =>
+    reply(409, { detail: 'Masal krediniz kalmadı.', code: 'NO_CREDITS' }),
+  );
+  await wizard();
+  await toSummary();
+  await press('Masalı oluştur (1 kredi)');
+  expect(navigation.navigate).toHaveBeenCalledWith('Credits', {
+    notice: 'Masal krediniz kalmadı.',
   });
 });
 
@@ -305,6 +337,7 @@ test('"aynı kahramanlarla yeni masal": seçimler dolu gelir, özetten gönderil
   await press('Masalı oluştur (1 kredi)');
   expect(posts).toEqual([
     {
+      requestId: expect.any(String),
       childId: 2,
       includeChild: false,
       primaryCharacterId: 11,

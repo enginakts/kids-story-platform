@@ -80,7 +80,7 @@ public class StoryGenerationService {
                 sceneProbe.schemaName(), sceneProbe.schema());
         return new Prepared(jobId, textRequest, sceneRequest, story.isPersonalizedUsed(), StoryPromptBuilder.placeholder(story, sides),
                 storyRepository.otherTitles(story.getParent().getId(), story.getId()), StoryCatalog.theme(story.getTheme()),
-                story.getPrimaryLocation().getName(), story.getChild().getName(), story.getCustomStory() != null);
+                story.getPrimaryLocation().getName(), story.getChildName(), story.getCustomStory() != null);
     }
 
     /** İşlem dışında: iki aşamalı LLM çağrısı ve doğrulama. Hata fırlatırsa iş yeniden denenir. */
@@ -124,8 +124,13 @@ public class StoryGenerationService {
     public void complete(Prepared prepared, Generated generated) {
         GenerationJob job = jobs.findById(prepared.jobId()).orElseThrow();
         Story story = job.getStory();
+        if (job.getStatus() != GenerationJob.Status.RUNNING) {
+            // Çok geç kalan sonuç: iş bu arada yarıda kalmış sayılıp yeniden sıraya girdi ya da kredisi iade edildi
+            throw new IllegalStateException("İş artık bu işçide değil");
+        }
         List<CharacterBible> sides = sides(story);
-        String childName = story.getChild().getName();
+        // Masal boyunca tek ad: istek anındaki ad (profil arada değişse de masal ve gizleme aynı adı kullanır)
+        String childName = story.getChildName();
         StoryDraft draft = generated.draft();
 
         // Sahne aşamasının (Gemini) başlığı değil, sunucunun seçtiği başlık kullanılır
@@ -160,6 +165,9 @@ public class StoryGenerationService {
     public void fail(Long jobId, Exception error) {
         GenerationJob job = jobs.findById(jobId).orElseThrow();
         Story story = job.getStory();
+        if (job.getStatus() != GenerationJob.Status.RUNNING) {
+            return; // başka işçi üstlendi ya da sonuçlandı; kredi iki kez iade edilmez
+        }
         if (JobRetry.reschedule(job, error, 15)) {
             log.info("Masal üretimi yeniden denenecek (job={}, deneme={}): {}", jobId, job.getAttemptCount(), job.getLastError());
             return;

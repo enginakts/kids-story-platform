@@ -169,10 +169,7 @@ class AdminParentActionsTests {
     }
 
     private MockHttpSession adminSession(String username, String password) throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/admin/login").session(session).with(csrf()).param("username", username).param("password", password))
-                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/admin"));
-        return session;
+        return AdminLogin.session(mvc, username, password);
     }
 
     private long registerParent() throws Exception {

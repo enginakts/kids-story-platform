@@ -3,15 +3,21 @@ package com.kidstory.backend.controller;
 import com.kidstory.backend.dto.ChildProfileResponse;
 import com.kidstory.backend.dto.CreateChildRequest;
 import com.kidstory.backend.dto.StorySummaryResponse;
+import com.kidstory.backend.exception.ConflictException;
 import com.kidstory.backend.exception.FieldValidationException;
 import com.kidstory.backend.exception.NotFoundException;
+import com.kidstory.backend.exception.PlanLimitException;
 import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.service.ChildProfileService;
 import com.kidstory.backend.service.StoryService;
 import jakarta.validation.Valid;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -20,12 +26,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Locale;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/app/children")
@@ -50,8 +53,15 @@ public class ChildPageController {
 
     @PostMapping
     String create(@AuthenticationPrincipal AppUser user, @Valid @ModelAttribute("form") CreateChildRequest form,
-                  BindingResult result, Model model) {
-        if (!saved(result, () -> service.create(user.id(), form))) {
+                  BindingResult result, Model model, RedirectAttributes redirect) {
+        boolean ok;
+        try {
+            ok = saved(result, () -> service.create(user.id(), form));
+        } catch (PlanLimitException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+            return "redirect:/app/credits";
+        }
+        if (!ok) {
             model.addAttribute("formOpen", true); // hatalı form açık gelsin
             return page(user, model);
         }
@@ -60,14 +70,17 @@ public class ChildPageController {
 
     /** Bir çocuğun masal alanı. Çocuk bu ebeveyne ait değilse ya da kaldırılmışsa 404. */
     @GetMapping("/{id}")
-    String detail(@AuthenticationPrincipal AppUser user, @PathVariable Long id, Model model) {
+    String detail(@AuthenticationPrincipal AppUser user, @PathVariable Long id,
+                  @RequestParam(defaultValue = "1") int sayfa, Model model) {
         ChildProfileResponse child;
         try {
             child = service.get(user.id(), id);
         } catch (NotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }
-        List<StoryCard> cards = stories.listForChild(user.id(), id).stream()
+        StoryPageController.Shelf shelf = StoryPageController.shelf(stories, user.id(), id, sayfa);
+        model.addAttribute("nextPage", shelf.nextPage());
+        List<StoryCard> cards = shelf.stories().stream()
                 .map(s -> new StoryCard(s, DATE.format(s.createdAt()))).toList();
         model.addAttribute("user", user);
         model.addAttribute("child", child);
@@ -95,8 +108,13 @@ public class ChildPageController {
     }
 
     @PostMapping("/{id}/delete")
-    String delete(@AuthenticationPrincipal AppUser user, @PathVariable Long id) {
-        service.deactivate(user.id(), id);
+    String delete(@AuthenticationPrincipal AppUser user, @PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            service.remove(user.id(), id);
+            redirect.addFlashAttribute("notice", "Çocuk profili ve bilgileri silindi. Kaydedilmiş masallar “Tüm masallar” sayfasında duruyor.");
+        } catch (ConflictException e) {
+            redirect.addFlashAttribute("problem", e.getMessage());
+        }
         return "redirect:/app/children";
     }
 
@@ -116,6 +134,7 @@ public class ChildPageController {
         model.addAttribute("user", user);
         model.addAttribute("emailVerified", stories.emailVerified(user.id()));
         model.addAttribute("children", service.list(user.id()));
+        model.addAttribute("limitReached", service.limitReached(user.id()));
         stories.latestUnsaved(user.id(), null).ifPresent(l -> model.addAttribute("latest", l));
         return "app/children";
     }

@@ -31,6 +31,7 @@ class AdminPanelTests {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.kidstory.backend.service.AdminService admin;
 
     @Test
     void superAdminSeesEveryPage() throws Exception {
@@ -67,7 +68,7 @@ class AdminPanelTests {
                         .param("username", "kisa").param("email", "kisa@example.com")
                         .param("fullName", "Kısa Parola").param("password", "123").param("role", "ROLE_ADMIN"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Parola en az 10 karakter")));
+                .andExpect(content().string(containsString("Parola 10-72 karakter olmalıdır")));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM admins WHERE username = 'kisa'", Integer.class)).isZero();
     }
 
@@ -174,19 +175,20 @@ class AdminPanelTests {
                 .andExpect(content().string(containsString("Kurt sahnesi")))
                 .andExpect(content().string(containsString("Onay bekliyor")))   // durum kodu değil, Türkçe etiketi
                 .andExpect(content().string(containsString("Paylaşma")));
+        // Sayfada gösterilen içeriğin özeti olmadan ya da içerik değiştiyse onay kabul edilmez
+        mvc.perform(post("/admin/stories/" + storyId + "/moderate").session(s).with(csrf()).param("decision", "APPROVED"))
+                .andExpect(flash().attributeExists("problem"));
+        assertThat(jdbc.queryForObject("SELECT moderation_status FROM stories WHERE id = ?", String.class, storyId)).isEqualTo("PENDING");
         mvc.perform(post("/admin/stories/" + storyId + "/moderate").session(s).with(csrf())
-                        .param("decision", "APPROVED").param("reason", "Uygun"))
-                .andExpect(status().is3xxRedirection());
+                        .param("decision", "APPROVED").param("reason", "Uygun").param("seen", admin.review(storyId).stamp()))
+                .andExpect(flash().attributeExists("notice"));
         assertThat(jdbc.queryForObject("SELECT moderation_status FROM stories WHERE id = ?", String.class, storyId)).isEqualTo("APPROVED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM story_moderation_reviews WHERE story_id = ? AND decision = 'APPROVED'",
                 Integer.class, storyId)).isEqualTo(1);
     }
 
     private MockHttpSession adminSession(String username, String password) throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/admin/login").session(session).with(csrf()).param("username", username).param("password", password))
-                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/admin"));
-        return session;
+        return AdminLogin.session(mvc, username, password);
     }
 
     private void registerParent(String email) throws Exception {

@@ -315,6 +315,7 @@ class StoryFlowTests {
                 .andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isEmpty());
 
         long adminId = jdbc.queryForObject("SELECT id FROM admins ORDER BY id LIMIT 1", Long.class);
+        jdbc.update("UPDATE generation_jobs SET status = 'SUCCEEDED' WHERE story_id = ?", storyId); // resimler tamamlandı
         admin.moderate(adminId, storyId, com.kidstory.backend.entity.StoryModerationReview.Decision.APPROVED, null, "127.0.0.1");
         mvc.perform(get("/api/v1/stories/" + storyId).header("Authorization", auth)).andExpect(jsonPath("$.story.shareStatus").value("PUBLISHED"));
 

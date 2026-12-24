@@ -36,7 +36,7 @@ public class ApiKeyAdminService {
     private final ApiKeyStateService states;
     private final AiProviderConfigRepository providers;
     private final List<AiClient> clients;
-    private final AdminService admin;
+    private final AdminAuditService audit;
 
     public record KeyRow(String service, int slot, String envName, String masked, boolean primary, boolean enabled,
                          boolean auto, String reason, String reenableAt, String lastError, String lastErrorAt,
@@ -83,6 +83,31 @@ public class ApiKeyAdminService {
         return groups;
     }
 
+    /** Kullanım sayfası: servis başına açık anahtar sayısı ve kota günlüğü. exhausted: hiçbir anahtar kullanılamıyor. */
+    public record Quota(String label, String task, int keys, long usable, String reopenAt) {
+        public boolean exhausted() {
+            return usable == 0;
+        }
+    }
+
+    public record EventRow(String label, String key, String reason, String reopenAt, String at) {
+    }
+
+    public List<Quota> quotas() {
+        Map<String, ApiKeyStateService.State> all = states.all();
+        return overview().stream().flatMap(g -> g.services().stream().filter(s -> s.providerActive() && !s.keys().isEmpty())
+                .map(s -> new Quota(s.label(), g.title(), s.keys().size(), s.usable(), time(s.keys().stream()
+                        .map(k -> states.state(all, s.name(), k.slot()).reenableAt()).filter(java.util.Objects::nonNull)
+                        .min(Instant::compareTo).orElse(null))))).toList();
+    }
+
+    public List<EventRow> events(int limit) {
+        Map<String, String> labels = registry.services().stream()
+                .collect(Collectors.toMap(ApiKeyRegistry.Service::name, ApiKeyRegistry.Service::label));
+        return states.events(limit).stream().map(e -> new EventRow(labels.getOrDefault(e.service(), e.service()),
+                e.slot() == null ? "Bütün anahtarlar" : e.slot() + ". anahtar", e.reason(), time(e.reopenAt()), time(e.at()))).toList();
+    }
+
     @Transactional
     public void setEnabled(long adminId, String service, int slot, boolean enabled, String ip) {
         if (!registry.known(service, slot)) {
@@ -91,7 +116,7 @@ public class ApiKeyAdminService {
         states.setByAdmin(service, slot, enabled, adminId);
         String env = registry.ring(service).credentials().stream().filter(c -> c.slot() == slot)
                 .map(ApiCredential::envName).findFirst().orElse("#" + slot);
-        admin.audit(adminId, enabled ? "API_KEY_ENABLED" : "API_KEY_DISABLED", "api_key", null, service + " · " + env, ip);
+        audit.record(adminId, enabled ? "API_KEY_ENABLED" : "API_KEY_DISABLED", "api_key", null, service + " · " + env, ip);
     }
 
     private static String time(Instant t) {

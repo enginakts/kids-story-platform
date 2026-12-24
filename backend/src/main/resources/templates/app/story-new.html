@@ -27,7 +27,9 @@
         <a class="btn btn-primary" th:href="@{/app/children}">Çocuk ekle</a>
     </div>
 
-    <form th:unless="${#lists.isEmpty(children)}" th:action="@{/app/stories}" th:object="${form}" method="post" class="form wizard-form">
+    <form th:unless="${#lists.isEmpty(children)}" th:action="@{/app/stories}" th:object="${form}" method="post" class="form wizard-form" data-once>
+        <!-- Çift gönderimde ikinci masal açılmasın ve ikinci kredi harcanmasın -->
+        <input type="hidden" name="requestId" th:value="*{requestId}">
         <fieldset class="card step">
             <legend><span class="step-number" aria-hidden="true">1</span>Masal kimin için?</legend>
             <!-- Çocuk sayfasından gelindi (?child=ID): seçim atlanır, çocuk sabittir -->

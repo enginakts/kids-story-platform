@@ -117,7 +117,7 @@ public abstract class OpenAiCompatibleLlmClient implements LlmClient {
                 throw new KeyRejectedException(displayName + " anahtarı reddedildi: HTTP " + e.getStatusCode().value(), e.getStatusCode().value());
             }
             if (e.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value()) {
-                throw new RateLimitedException(displayName, retryAfter(e));
+                throw RateLimitedException.from(displayName, e);
             }
             // Gövde ve anahtar log'a yazılmaz; yalnızca durum kodu.
             throw new IllegalStateException(displayName + " isteği başarısız: HTTP " + e.getStatusCode().value());
@@ -135,15 +135,6 @@ public abstract class OpenAiCompatibleLlmClient implements LlmClient {
             }
         });
         UsageMeter.rateLimit(name, limits);
-    }
-
-    static long retryAfter(RestClientResponseException e) {
-        String value = e.getResponseHeaders() == null ? null : e.getResponseHeaders().getFirst("retry-after");
-        try {
-            return value == null ? 30 : Math.max(1, (long) Math.ceil(Double.parseDouble(value)));
-        } catch (NumberFormatException ex) {
-            return 30;
-        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

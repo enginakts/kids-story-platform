@@ -36,7 +36,7 @@ public class ReelService {
     public List<ReelResponse> feed(Long viewerId, int page) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT s.id, s.title, s.theme, s.narration_style, s.total_scenes, s.personalized_used, s.published_at, s.parent_id,
-                       s.primary_character_id, s.primary_location_id, c.name AS child_name,
+                       s.primary_character_id, s.primary_location_id, s.share_real_name, s.child_name, c.name AS current_child_name,
                        ch.name AS hero_name, ch.species AS hero_species, l.name AS location_name,
                        (SELECT count(*) FROM story_likes k WHERE k.story_id = s.id) AS likes,
                        EXISTS (SELECT 1 FROM story_likes k WHERE k.story_id = s.id AND k.parent_id = ?) AS liked
@@ -46,9 +46,10 @@ public class ReelService {
                 LEFT JOIN child_profiles c ON c.id = s.child_id
                 WHERE\s""" + PUBLISHED + " ORDER BY s.published_at DESC, s.id DESC LIMIT ? OFFSET ?",
                 viewerId, PAGE_SIZE, Math.max(0, page) * PAGE_SIZE);
+        Media media = media(rows);
         List<ReelResponse> out = new ArrayList<>();
         for (Map<String, Object> r : rows) {
-            out.add(toReel(r, viewerId));
+            out.add(toReel(r, media, viewerId));
         }
         return out;
     }
@@ -73,18 +74,17 @@ public class ReelService {
         return new MediaFile(resource, key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg");
     }
 
-    /** Kişiselleştirilmiş masalın asıl sesi çocuğun adını okuduğu için paylaşılmaz; onun yerine Keşfet sesi çalınır. */
+    /** Ad gizleniyorsa asıl ses (çocuğun adını okur) paylaşılmaz; onun yerine Keşfet sesi çalınır. */
     @Transactional(readOnly = true)
     public MediaFile audio(Long storyId, int sceneNumber) {
         Map<String, Object> story = published(storyId);
-        // Kişiselleştirilmiş masalda adı "Minik" okunan Keşfet sesi (V30) çalınır; asıl ses çocuğun adını okur
-        String key = sceneColumn(storyId, sceneNumber, Boolean.TRUE.equals(story.get("personalized_used")) ? "reel_audio_url" : "audio_url");
+        String key = sceneColumn(storyId, sceneNumber, hidesName(story) ? "reel_audio_url" : "audio_url");
         Resource resource = storage.load(key).orElseThrow(() -> new NotFoundException("Ses bulunamadı"));
         return new MediaFile(resource, key.endsWith(".wav") ? "audio/wav" : "audio/mpeg");
     }
 
     private Map<String, Object> published(Long storyId) {
-        return jdbc.queryForList("SELECT s.id, s.personalized_used FROM stories s WHERE s.id = ? AND " + PUBLISHED, storyId)
+        return jdbc.queryForList("SELECT s.id, s.personalized_used, s.share_real_name FROM stories s WHERE s.id = ? AND " + PUBLISHED, storyId)
                 .stream().findFirst().orElseThrow(() -> new NotFoundException("Masal bulunamadı"));
     }
 
@@ -94,38 +94,72 @@ public class ReelService {
                 .stream().findFirst().orElseThrow(() -> new NotFoundException("Bulunamadı"));
     }
 
-    private ReelResponse toReel(Map<String, Object> r, Long viewerId) {
+    /** Sayfadaki bütün masalların sahneleri ve yan karakterleri, masal kimliğine göre (masal başına ayrı sorgu yapılmaz). */
+    private record Media(Map<Long, List<Map<String, Object>>> scenes, Map<Long, List<Long>> sides) {
+    }
+
+    private Media media(List<Map<String, Object>> stories) {
+        Object[] ids = stories.stream().map(r -> r.get("id")).toArray();
+        if (ids.length == 0) {
+            return new Media(Map.of(), Map.of());
+        }
+        String in = String.join(",", java.util.Collections.nCopies(ids.length, "?"));
+        Map<Long, List<Map<String, Object>>> scenes = jdbc.queryForList("""
+                        SELECT story_id, scene_number, scene_text, image_url, audio_url, audio_duration_seconds, reel_audio_url, reel_audio_duration_seconds
+                        FROM story_scenes WHERE story_id IN (%s) ORDER BY story_id, scene_number""".formatted(in), ids).stream()
+                .collect(java.util.stream.Collectors.groupingBy(s -> ((Number) s.get("story_id")).longValue()));
+        Map<Long, List<Long>> sides = jdbc.queryForList("SELECT story_id, character_id FROM story_characters WHERE story_id IN (" + in + ") ORDER BY id", ids).stream()
+                .collect(java.util.stream.Collectors.groupingBy(s -> ((Number) s.get("story_id")).longValue(),
+                        java.util.stream.Collectors.mapping(s -> ((Number) s.get("character_id")).longValue(), java.util.stream.Collectors.toList())));
+        return new Media(scenes, sides);
+    }
+
+    private ReelResponse toReel(Map<String, Object> r, Media media, Long viewerId) {
         long id = ((Number) r.get("id")).longValue();
         boolean personalized = Boolean.TRUE.equals(r.get("personalized_used"));
-        String childName = (String) r.get("child_name");
-        String name = personalized && childName != null && !childName.isBlank() ? childName.strip() : null;
-        List<ReelResponse.Scene> scenes = jdbc.query("""
-                        SELECT scene_number, scene_text, image_url, audio_url, audio_duration_seconds, reel_audio_url, reel_audio_duration_seconds
-                        FROM story_scenes WHERE story_id = ? ORDER BY scene_number""",
-                (s, i) -> {
-                    int n = s.getInt("scene_number");
-                    String prefix = personalized ? "reel_" : "";
-                    boolean audio = s.getString(prefix + "audio_url") != null;
-                    return new ReelResponse.Scene(n, anonymize(s.getString("scene_text"), name),
-                            s.getString("image_url") == null ? null : "/api/v1/reels/" + id + "/scenes/" + n + "/image",
-                            audio ? "/api/v1/reels/" + id + "/scenes/" + n + "/audio" : null,
-                            audio ? s.getBigDecimal(prefix + "audio_duration_seconds") : null);
-                }, id);
-        List<Long> sides = jdbc.queryForList("SELECT character_id FROM story_characters WHERE story_id = ? ORDER BY id", Long.class, id);
+        boolean hidden = hidesName(r);
+        // Masaldaki ad ve profil sonradan yeniden adlandırıldıysa bugünkü ad (başlıkta geçebilir)
+        String[] names = Boolean.TRUE.equals(r.get("share_real_name")) ? new String[0]
+                : new String[] {(String) r.get("child_name"), (String) r.get("current_child_name")};
+        String prefix = hidden ? "reel_" : "";
+        List<ReelResponse.Scene> scenes = media.scenes().getOrDefault(id, List.of()).stream().map(s -> {
+            int n = ((Number) s.get("scene_number")).intValue();
+            boolean audio = s.get(prefix + "audio_url") != null;
+            String text = (String) s.get("scene_text");
+            return new ReelResponse.Scene(n, hidden ? anonymize(text, names) : text,
+                    s.get("image_url") == null ? null : "/api/v1/reels/" + id + "/scenes/" + n + "/image",
+                    audio ? "/api/v1/reels/" + id + "/scenes/" + n + "/audio" : null,
+                    audio ? (java.math.BigDecimal) s.get(prefix + "audio_duration_seconds") : null);
+        }).toList();
+        List<Long> sides = media.sides().getOrDefault(id, List.of());
         String length = java.util.Arrays.stream(com.kidstory.backend.entity.StoryEnums.Length.values())
                 .filter(l -> l.scenes() == ((Number) r.get("total_scenes")).intValue()).map(Enum::name).findFirst().orElse(null);
         StoryDetailResponse.Recipe recipe = new StoryDetailResponse.Recipe(null, ((Number) r.get("primary_character_id")).longValue(),
                 sides, ((Number) r.get("primary_location_id")).longValue(), (String) r.get("theme"), (String) r.get("narration_style"),
                 length, personalized);
         Object parent = r.get("parent_id");
-        return new ReelResponse(id, anonymize((String) r.get("title"), name),
+        return new ReelResponse(id, anonymize((String) r.get("title"), names),
                 StoryCatalog.theme(com.kidstory.backend.entity.StoryEnums.Theme.valueOf((String) r.get("theme"))),
                 (String) r.get("hero_name"), (String) r.get("hero_species"), (String) r.get("location_name"), scenes,
                 ((Number) r.get("likes")).intValue(), Boolean.TRUE.equals(r.get("liked")),
                 parent != null && ((Number) parent).longValue() == viewerId, ((Timestamp) r.get("published_at")).toInstant(), recipe);
     }
 
-    static String anonymize(String text, String childName) {
-        return text == null || childName == null ? text : ChildNamePersonalizer.apply(text, childName, NEUTRAL_NAME);
+    /** Masalın metninde ve sesinde çocuğun adı geçiyor ve ebeveyn gerçek adla paylaşmayı seçmedi. */
+    private static boolean hidesName(Map<String, Object> story) {
+        return Boolean.TRUE.equals(story.get("personalized_used")) && !Boolean.TRUE.equals(story.get("share_real_name"));
+    }
+
+    static String anonymize(String text, String... childNames) {
+        if (text == null) {
+            return null;
+        }
+        String out = text;
+        for (String name : childNames) {
+            if (name != null && !name.isBlank()) {
+                out = ChildNamePersonalizer.apply(out, name.strip(), NEUTRAL_NAME);
+            }
+        }
+        return out;
     }
 }

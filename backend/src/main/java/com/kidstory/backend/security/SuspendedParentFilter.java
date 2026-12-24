@@ -1,21 +1,22 @@
 package com.kidstory.backend.security;
 
+import com.kidstory.backend.entity.Role;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
-
 /**
  * Yönetici bir ebeveyni askıya aldığında açık oturumu bir sonraki istekte kapanır:
  * web oturumu silinip giriş sayfasına yönlendirilir, mobil istek 401 alır.
+ * Parola değişince ya da "her yerden çıkış" yapılınca da oturum sürümü artar ve eski sürümlü oturumlar aynı yolla kapanır.
  * Yönetici hesapları için de aynısı geçerlidir: askıya alınan ya da rolü değişen yöneticinin oturumu kapanır,
  * böylece eski yetkiyle işlem yapamaz; yeniden girişte yeni rolüyle devam eder.
  */
@@ -31,7 +32,7 @@ public class SuspendedParentFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof AppUser user && !com.kidstory.backend.entity.Role.PARENT.equals(user.role())) {
+        if (auth != null && auth.getPrincipal() instanceof AppUser user && !Role.PARENT.equals(user.role())) {
             String current = activity.activeAdminRole(user.id());
             if (!user.role().equals(current)) {
                 end(request);
@@ -39,15 +40,18 @@ public class SuspendedParentFilter extends OncePerRequestFilter {
                 return;
             }
         }
-        Long parentId = parentId(auth);
-        if (parentId != null && !activity.parentActive(parentId)) {
-            end(request);
-            if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
-                response.sendError(HttpStatus.UNAUTHORIZED.value(), "Hesap askıya alındı");
-            } else {
-                response.sendRedirect(request.getContextPath() + "/login?suspended");
+        ParentSession session = parentSession(auth);
+        if (session != null) {
+            Integer current = activity.activeParentSession(session.parentId());
+            if (current == null || current != session.version()) {
+                end(request);
+                if (request.getRequestURI().startsWith(request.getContextPath() + "/api/")) {
+                    response.sendError(HttpStatus.UNAUTHORIZED.value(), current == null ? "Hesap askıya alındı" : "Oturum kapatıldı");
+                } else {
+                    response.sendRedirect(request.getContextPath() + (current == null ? "/login?suspended" : "/login?sessionEnded"));
+                }
+                return;
             }
-            return;
         }
         chain.doFilter(request, response);
     }
@@ -60,16 +64,20 @@ public class SuspendedParentFilter extends OncePerRequestFilter {
         }
     }
 
-    private static Long parentId(Authentication auth) {
+    private record ParentSession(long parentId, int version) {
+    }
+
+    private static ParentSession parentSession(Authentication auth) {
         if (auth == null || !auth.isAuthenticated()) {
             return null;
         }
         Object principal = auth.getPrincipal();
-        if (principal instanceof AppUser user && com.kidstory.backend.entity.Role.PARENT.equals(user.role())) {
-            return user.id();
+        if (principal instanceof AppUser user && Role.PARENT.equals(user.role())) {
+            return new ParentSession(user.id(), user.sessionVersion());
         }
-        if (principal instanceof Jwt jwt && auth.getAuthorities().stream().anyMatch(a -> com.kidstory.backend.entity.Role.PARENT.equals(a.getAuthority()))) {
-            return Long.valueOf(jwt.getSubject());
+        if (principal instanceof Jwt jwt && auth.getAuthorities().stream().anyMatch(a -> Role.PARENT.equals(a.getAuthority()))) {
+            Number version = jwt.getClaim(JwtTokenProvider.SESSION_CLAIM);
+            return new ParentSession(Long.parseLong(jwt.getSubject()), version == null ? 0 : version.intValue());
         }
         return null;
     }

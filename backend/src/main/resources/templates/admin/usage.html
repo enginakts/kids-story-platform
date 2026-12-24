@@ -30,11 +30,39 @@
         </ul>
     </section>
 
+    <!-- Anahtarların kota durumu: biri dolunca sıradaki, o da dolunca yeniden ilki kullanılır -->
+    <section class="section" aria-labelledby="quota-title">
+        <div class="section-head"><h2 id="quota-title">Anahtar kotaları</h2></div>
+        <p class="alert alert-danger" role="alert" th:each="q : ${quotas}" th:if="${q.exhausted()}">
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+            <span th:text="${q.task} + ' · ' + ${q.label} + ': bütün anahtarların kotası doldu ya da kapalı.' + (${q.reopenAt} ? ' Yeniden açılış: ' + ${q.reopenAt} : ' Anahtarı API anahtarları sayfasından açabilirsiniz.')">Kota doldu</span></p>
+        <p class="empty-line" th:if="${#lists.isEmpty(quotas)}">Tanımlı anahtar yok.</p>
+        <ul class="chips" th:unless="${#lists.isEmpty(quotas)}">
+            <li class="chip" th:each="q : ${quotas}" th:classappend="${q.exhausted() ? 'status-failed' : (q.usable < q.keys ? 'status-pending' : 'status-completed')}"
+                th:text="${q.label} + ': ' + ${q.usable} + ' / ' + ${q.keys} + ' anahtar açık'">Gemini: 2 / 2 anahtar açık</li>
+        </ul>
+        <h3>Kota günlüğü</h3>
+        <p class="empty-line" th:if="${#lists.isEmpty(quotaEvents)}">Kota ya da yetki nedeniyle kapanan anahtar olmadı.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(quotaEvents)}">
+            <table class="data-table">
+                <thead><tr><th>Zaman</th><th>Servis</th><th>Anahtar</th><th>Neden</th><th>Yeniden açılış</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${quotaEvents}">
+                    <td th:text="${e.at}">zaman</td><td th:text="${e.label}">Gemini</td><td th:text="${e.key}">1. anahtar</td>
+                    <td th:text="${e.reason}">neden</td><td th:text="${e.reopenAt} ?: '—'">—</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <!-- Cloudflare'ın kendi sayacı: görsel kotasının resmî durumu -->
-    <section class="section" aria-labelledby="cf-title" th:with="cf=${cloudflare}">
+    <section class="section" aria-labelledby="cf-title">
         <div class="section-head"><h2 id="cf-title">Görsel kotası (Cloudflare resmî)</h2>
-            <span class="muted" th:if="${cf.configured}" th:text="'Son güncelleme ' + ${#temporals.format(cf.fetchedAtLocal(), 'HH:mm')} + ' · en fazla 5 dakikada bir yenilenir'"></span></div>
+            <span class="muted" th:text="'Son güncelleme ' + ${#temporals.format(cloudflare[0].fetchedAtLocal(), 'HH:mm')} + ' · en fazla 5 dakikada bir yenilenir'"></span></div>
+        <th:block th:each="cf : ${cloudflare}">
         <div class="card usage-quota" th:if="${cf.available}">
+            <h3 th:if="${#lists.size(cloudflare) > 1}" th:text="${cf.label}">1. anahtar</h3>
             <p class="usage-quota-line"><strong th:text="${#numbers.formatInteger(cf.neurons, 1, 'POINT')}">0</strong>
                 <span th:text="' / ' + ${#numbers.formatInteger(cf.dailyNeurons, 1, 'POINT')} + ' nöron kullanıldı (bugün, UTC)'"> / 10.000 nöron</span></p>
             <div class="meter" role="meter" aria-label="Cloudflare günlük kota kullanımı" th:attr="aria-valuenow=${cf.percent()}" aria-valuemin="0" aria-valuemax="100">
@@ -42,7 +70,8 @@
             <p class="muted" th:text="'Kalan: ' + ${#numbers.formatInteger(cf.remaining(), 1, 'POINT')} + ' nöron · ' + ${cf.requests} + ' istek'">Kalan</p>
         </div>
         <p class="alert alert-info" role="status" th:unless="${cf.available}">
-            <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${cf.message}">Alınamadı.</span></p>
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${#lists.size(cloudflare) > 1 ? cf.label + ': ' : ''} + ${cf.message}">Alınamadı.</span></p>
+        </th:block>
     </section>
 
     <!-- Sağlayıcı başına kullanım; kalan, girilen limite göre -->

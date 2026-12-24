@@ -13,13 +13,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
 
 /** Reels: ebeveynlerin paylaştığı, yöneticinin onayladığı masallar. Yalnızca giriş yapmış ebeveynler görür. */
-@RestController
+@ApiController
 @RequestMapping("/api/v1/reels")
 @RequiredArgsConstructor
 public class ReelController {

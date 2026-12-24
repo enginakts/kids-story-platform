@@ -10,7 +10,7 @@ import ChangePasswordScreen from '../src/screens/profile/ChangePasswordScreen';
 import DeleteAccountScreen from '../src/screens/profile/DeleteAccountScreen';
 import EditNameScreen from '../src/screens/profile/EditNameScreen';
 import ProfileScreen from '../src/screens/profile/ProfileScreen';
-import { authHeaders, startSession } from '../src/api/client';
+import { startSession } from '../src/api/client';
 
 const mockNavigate = jest.fn();
 const mockLogout = jest.fn(async () => {});
@@ -67,6 +67,7 @@ beforeEach(() => {
     'GET /children': () => reply(200, [{ id: 7, name: 'Ada', age: 5 }]),
     'GET /stories': () => reply(200, [1, 2, 3, 4].map(story)),
     'GET /stories/latest': () => reply(204),
+    'GET /stories/counts': () => reply(200, { saved: 4, favorites: 0 }),
   };
   globalThis.fetch = jest.fn(
     async (url: string, init: { method: string; body?: string }) => {
@@ -263,7 +264,7 @@ describe('profil', () => {
     expect(navigation.goBack).toHaveBeenCalled();
   });
 
-  test('parola: yanlışsa alan hatası, değişince yeni oturum kullanılır', async () => {
+  test('parola: yanlışsa alan hatası, değişince yeniden giriş istenir', async () => {
     await startSession({
       accessToken: 'eski',
       refreshToken: 'r1',
@@ -280,16 +281,11 @@ describe('profil', () => {
     await type('Yeni parola', 'YeniParola1');
     await press('Parolayı değiştir');
     expect(shown()).toContain('Mevcut parola yanlış');
-    routes['POST /account/password'] = () =>
-      reply(200, {
-        accessToken: 'yeni',
-        refreshToken: 'r2',
-        tokenType: 'Bearer',
-        expiresIn: 900,
-      });
+    routes['POST /account/password'] = () => reply(204);
     await press('Parolayı değiştir');
     expect(shown()).toContain('Parolanız değişti');
-    expect(await authHeaders()).toEqual({ Authorization: 'Bearer yeni' });
+    await press('Giriş yap'); // sunucu bütün oturumları kapattı
+    expect(mockLogout).toHaveBeenCalled();
   });
 
   test('hesap silme: onay ve parola ister, silinince oturum kapanır', async () => {

@@ -1,0 +1,23 @@
+-- Dizini olmayan yabancı anahtarlar: hesap ya da masal silinirken PostgreSQL bu tabloları baştan sona taramasın.
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_admin_id_fk ON admin_audit_logs (admin_id);
+CREATE INDEX IF NOT EXISTS idx_admins_role_id_fk ON admins (role_id);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_events_story_id_fk ON ai_usage_events (story_id);
+CREATE INDEX IF NOT EXISTS idx_api_key_states_updated_by_fk ON api_key_states (updated_by);
+CREATE INDEX IF NOT EXISTS idx_chat_sessions_story_id_fk ON chat_sessions (story_id);
+CREATE INDEX IF NOT EXISTS idx_child_reading_sessions_story_id_fk ON child_reading_sessions (story_id);
+CREATE INDEX IF NOT EXISTS idx_credit_transactions_story_id_fk ON credit_transactions (story_id);
+CREATE INDEX IF NOT EXISTS idx_generation_jobs_scene_id_fk ON generation_jobs (scene_id);
+CREATE INDEX IF NOT EXISTS idx_interactive_nodes_scene_id_fk ON interactive_nodes (scene_id);
+CREATE INDEX IF NOT EXISTS idx_parent_consents_parent_id_fk ON parent_consents (parent_id);
+CREATE INDEX IF NOT EXISTS idx_parent_subscriptions_parent_id_fk ON parent_subscriptions (parent_id);
+CREATE INDEX IF NOT EXISTS idx_parent_subscriptions_plan_id_fk ON parent_subscriptions (plan_id);
+CREATE INDEX IF NOT EXISTS idx_parental_gate_attempts_parent_id_fk ON parental_gate_attempts (parent_id);
+CREATE INDEX IF NOT EXISTS idx_parents_role_id_fk ON parents (role_id);
+CREATE INDEX IF NOT EXISTS idx_payment_order_items_package_id_fk ON payment_order_items (package_id);
+CREATE INDEX IF NOT EXISTS idx_stories_primary_character_id_fk ON stories (primary_character_id);
+CREATE INDEX IF NOT EXISTS idx_stories_primary_location_id_fk ON stories (primary_location_id);
+CREATE INDEX IF NOT EXISTS idx_story_characters_character_id_fk ON story_characters (character_id);
+CREATE INDEX IF NOT EXISTS idx_story_favorites_story_id_fk ON story_favorites (story_id);
+CREATE INDEX IF NOT EXISTS idx_story_moderation_reviews_admin_id_fk ON story_moderation_reviews (admin_id);
+CREATE INDEX IF NOT EXISTS idx_story_reports_parent_id_fk ON story_reports (parent_id);
+CREATE INDEX IF NOT EXISTS idx_story_scenes_location_id_fk ON story_scenes (location_id);

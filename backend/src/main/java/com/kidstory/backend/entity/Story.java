@@ -79,4 +79,21 @@ public class Story extends CreatedEntity {
     /** V30: ebeveynin yazdığı masal metni (olay örgüsü); istek anında sıkı denetimden geçmiştir. */
     @Column(name = "custom_story", columnDefinition = "TEXT")
     private String customStory;
+
+    /** V33: masal üretilirken çocuğun adı. Profil sonradan değişse ya da silinse de Keşfet'te adın gizlenmesini sağlar. */
+    @Column(name = "child_name", length = 100)
+    private String childName;
+
+    /** V33: ebeveyn Keşfet'te çocuğun gerçek adını göstermeyi seçti. */
+    @Column(name = "share_real_name", nullable = false)
+    private boolean shareRealName;
+
+    /** V33: aynı istek yeniden gelirse ikinci masal açılmaz. */
+    @Column(name = "request_key", length = 64, updatable = false)
+    private String requestKey;
+
+    /** Listelerde görünen ad: profil duruyorsa güncel adı, kaldırıldıysa masaldaki adı. */
+    public String displayChildName() {
+        return child != null ? child.getName() : childName;
+    }
 }

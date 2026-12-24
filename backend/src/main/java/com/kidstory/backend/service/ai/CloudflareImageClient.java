@@ -95,7 +95,7 @@ public class CloudflareImageClient implements ImageClient {
             }
             if (e.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value()) {
                 // Günlük ücretsiz kota veya hız sınırı
-                throw new RateLimitedException("Cloudflare görsel", OpenAiCompatibleLlmClient.retryAfter(e));
+                throw RateLimitedException.from("Cloudflare görsel", e);
             }
             throw new IllegalStateException("Cloudflare görsel isteği başarısız: HTTP " + e.getStatusCode().value());
         } catch (ResourceAccessException e) {

@@ -312,10 +312,7 @@ class CharacterFlowTests {
     }
 
     private MockHttpSession adminSession() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/admin/login").session(session).with(csrf()).param("username", "testadmin").param("password", "TestAdmin123!"))
-                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).endsWith("/admin"));
-        return session;
+        return AdminLogin.session(mvc, "testadmin", "TestAdmin123!");
     }
 
     private MockHttpSession parentSession() throws Exception {

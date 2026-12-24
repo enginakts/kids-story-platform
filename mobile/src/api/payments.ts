@@ -10,6 +10,8 @@ export type CreditPackage = {
   savings: string | null;
   listPrice: string | null;
   badge: string | null;
+  /** Bu paketi alan hesabın ekleyebileceği en çok çocuk profili. */
+  maxChildProfiles?: number;
 };
 
 export type Order = {

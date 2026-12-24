@@ -9,6 +9,7 @@
 <main id="main" th:with="empty=${#lists.isEmpty(children)}">
     <div th:replace="~{fragments/layout :: verifyBanner}"></div>
     <p class="alert alert-success" role="status" th:if="${notice}"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span th:text="${notice}">Tamam.</span></p>
+    <p class="alert alert-danger" role="alert" th:if="${problem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${problem}">Hata.</span></p>
     <aside th:replace="~{fragments/layout :: latestUnsaved(${latest}, false)}"></aside>
     <header class="page-head">
         <div>
@@ -42,7 +43,7 @@
                     <a class="btn btn-secondary btn-sm" th:href="@{/app/children/{id}/edit(id=${child.id})}"
                        th:attr="aria-label=${child.name} + ' profilini düzenle'"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg>Düzenle</a>
                     <form th:action="@{/app/children/{id}/delete(id=${child.id})}" method="post"
-                          th:attr="data-confirm=${child.name} + ' profilini kaldırmak istediğinize emin misiniz?'">
+                          th:attr="data-confirm=${child.name} + ' profili ve bilgileri kalıcı olarak silinsin mi? Kaydedilmiş masalları kalır.'">
                         <button class="btn btn-danger btn-sm" type="submit" th:attr="aria-label=${child.name} + ' profilini kaldır'">
                             <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Kaldır</button>
                     </form>
@@ -52,7 +53,8 @@
     </section>
 
     <!-- Tek ekleme düğmesi: form sayfa içinde açılır. Liste boşken düğme yerine boş durumdaki "İlk çocuğu ekle" kullanılır. -->
-    <details id="new-child" class="create-panel child-create" th:classappend="${empty} ? 'is-bare'" th:attr="open=${formOpen} ? 'open' : null">
+    <a class="btn btn-primary" th:if="${limitReached}" th:href="@{/app/credits(cocuk)}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Yeni çocuk ekle</a>
+    <details th:unless="${limitReached}" id="new-child" class="create-panel child-create" th:classappend="${empty} ? 'is-bare'" th:attr="open=${formOpen} ? 'open' : null">
         <summary class="btn btn-primary">
             <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
             <span class="when-closed">Yeni çocuk ekle</span><span class="when-open">Formu kapat</span>
@@ -68,6 +70,5 @@
     </details>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
-<script th:replace="~{app/confirm :: script}"></script>
 </body>
 </html>

@@ -128,7 +128,7 @@ public class GeminiLlmClient implements LlmClient {
                 throw new KeyRejectedException("Gemini" + " anahtarı reddedildi: HTTP " + e.getStatusCode().value(), e.getStatusCode().value());
             }
             if (e.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value()) {
-                throw new RateLimitedException("Gemini", OpenAiCompatibleLlmClient.retryAfter(e));
+                throw RateLimitedException.from("Gemini", e);
             }
             throw new IllegalStateException("Gemini isteği başarısız: HTTP " + e.getStatusCode().value());
         }

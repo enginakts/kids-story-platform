@@ -7,6 +7,7 @@ import com.kidstory.backend.entity.Role;
 import com.kidstory.backend.exception.ConflictException;
 import com.kidstory.backend.exception.EmailDeliveryException;
 import com.kidstory.backend.exception.InvalidTokenException;
+import com.kidstory.backend.exception.TooManyRequestsException;
 import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.service.AccountService;
 import com.kidstory.backend.service.AuthService;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequiredArgsConstructor
@@ -99,9 +101,12 @@ public class AuthPageController {
     }
 
     @PostMapping("/app/verify-email/resend")
-    String resendVerification(@AuthenticationPrincipal AppUser user) {
+    String resendVerification(@AuthenticationPrincipal AppUser user, RedirectAttributes redirect) {
         try {
-            accounts.sendVerification(user.id());
+            accounts.resendVerification(user.id());
+        } catch (TooManyRequestsException e) {
+            redirect.addFlashAttribute("verificationWait", e.getMessage());
+            return "redirect:/app/children";
         } catch (EmailDeliveryException e) {
             return "redirect:/app/children?verificationFailed";
         }

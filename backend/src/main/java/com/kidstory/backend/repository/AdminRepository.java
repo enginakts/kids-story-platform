@@ -14,4 +14,6 @@ public interface AdminRepository extends JpaRepository<Admin, Long> {
     boolean existsByUsernameIgnoreCase(String username);
 
     boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByActiveTrueAndRoleName(String roleName);
 }
