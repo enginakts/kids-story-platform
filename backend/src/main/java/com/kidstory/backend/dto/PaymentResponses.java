@@ -13,7 +13,7 @@ public final class PaymentResponses {
     private PaymentResponses() {
     }
 
-    /** available false ise satın alma bu istemcide kapalıdır ve paketler boş gelir. */
+    /** available false ise satın alma bu istemcide kapalıdır; paketler doluysa "Yakında" olarak gösterilir. */
     public record Packages(boolean available, List<Package> packages) {
     }
 

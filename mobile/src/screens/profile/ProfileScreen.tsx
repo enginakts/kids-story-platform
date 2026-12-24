@@ -151,7 +151,7 @@ export default function ProfileScreen() {
                 title="Telefon ve adres"
                 onPress={() => navigation.navigate('BillingContact')}
               />
-              {account.purchasesAvailable ? (
+              {account.packagesVisible ? (
                 <Row
                   icon={Coins}
                   title="Kredi paketleri"

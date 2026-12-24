@@ -26,7 +26,7 @@ export type Order = {
 
 const PAYMENTS = '/api/v1/payments';
 
-/** available false ise bu uygulamada satın alma kapalıdır. */
+/** available false ise bu uygulamada satın alma kapalıdır; paketler geldiyse "Yakında" olarak gösterilir. */
 export const getPackages = () =>
   api<{ available: boolean; packages: CreditPackage[] }>(
     `${PAYMENTS}/packages`,

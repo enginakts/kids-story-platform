@@ -28,9 +28,7 @@ public class PaymentController {
 
     @GetMapping("/packages")
     PaymentResponses.Packages packages() {
-        boolean available = checkout.mobileAvailable();
-        return new PaymentResponses.Packages(available,
-                available ? checkout.packages() : List.of());
+        return new PaymentResponses.Packages(checkout.mobileAvailable(), checkout.mobilePackages());
     }
 
     /** Sipariş açar; uygulama dönen adresi telefonun tarayıcısında açar. */

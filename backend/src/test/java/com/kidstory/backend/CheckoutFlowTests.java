@@ -117,6 +117,7 @@ class CheckoutFlowTests {
     void salesAreClosedWithoutKeysOrActivePackages() throws Exception {
         gateway.available = false;
         mvc.perform(get("/app/credits").session(session)).andExpect(content().string(containsString("Satış yakında")))
+                .andExpect(content().string(containsString("255 TL"))).andExpect(content().string(containsString("Yakında</button>")))
                 .andExpect(content().string(not(containsString("Satın al<"))));
         mvc.perform(post("/app/credits").session(session).with(csrf()).param("packageCode", "STARTER"))
                 .andExpect(flash().attributeExists("problem"));
@@ -125,6 +126,26 @@ class CheckoutFlowTests {
         jdbc.update("UPDATE credit_packages SET is_active = FALSE WHERE code = 'ADVANCED'");
         mvc.perform(post("/app/credits").session(session).with(csrf()).param("packageCode", "ADVANCED"))
                 .andExpect(redirectedUrl("/app/credits"));
+        assertThat(orderCount()).isZero();
+    }
+
+    @Test
+    void plannedPackagesAreShownButCannotBeBoughtBeforeSalesOpen() throws Exception {
+        gateway.available = false;
+        jdbc.update("UPDATE credit_packages SET is_active = FALSE");
+        mvc.perform(get("/app/credits").session(session)).andExpect(content().string(containsString("Başlangıç Paketi")))
+                .andExpect(content().string(containsString("Gelişmiş Paket"))).andExpect(content().string(not(containsString("Orta paket"))))
+                .andExpect(content().string(not(containsString("name=\"packageCode\""))));
+        api(get("/api/v1/payments/packages")).andExpect(jsonPath("$.available").value(false))
+                .andExpect(jsonPath("$.packages", hasSize(3))).andExpect(jsonPath("$.packages[0].price").value("99 TL"));
+        api(get("/api/v1/account")).andExpect(jsonPath("$.purchasesAvailable").value(false)).andExpect(jsonPath("$.packagesVisible").value(true));
+        api(post("/api/v1/payments/orders").contentType(MediaType.APPLICATION_JSON).content("{\"packageCode\":\"STARTER\"}"))
+                .andExpect(status().isConflict());
+        // Ödeme anahtarı girilse de kapalı paket satışa açılmış sayılmaz
+        gateway.available = true;
+        api(get("/api/v1/payments/packages")).andExpect(jsonPath("$.available").value(false));
+        api(post("/api/v1/payments/orders").contentType(MediaType.APPLICATION_JSON).content("{\"packageCode\":\"STARTER\"}"))
+                .andExpect(status().isConflict());
         assertThat(orderCount()).isZero();
     }
 

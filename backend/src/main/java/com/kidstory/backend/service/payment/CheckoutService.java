@@ -2,8 +2,9 @@ package com.kidstory.backend.service.payment;
 
 import com.kidstory.backend.dto.BillingContactDto;
 import com.kidstory.backend.dto.PaymentResponses;
-import com.kidstory.backend.entity.PaymentOrder;
+import com.kidstory.backend.entity.CreditPackage;
 import com.kidstory.backend.entity.PaymentOrder.Channel;
+import com.kidstory.backend.entity.PaymentOrder;
 import com.kidstory.backend.exception.ConflictException;
 import com.kidstory.backend.exception.PaymentGatewayException;
 import com.kidstory.backend.repository.CreditPackageRepository;
@@ -12,17 +13,16 @@ import com.kidstory.backend.service.BillingContactService;
 import com.kidstory.backend.service.PaymentOrderService;
 import com.kidstory.backend.service.ProfileService;
 import com.kidstory.backend.service.StoryService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Limit;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Kartla kredi satın alma: sipariş açar, ödeme sayfasını başlatır, sonucu sağlayıcıdan sorup siparişe işler.
@@ -40,6 +40,8 @@ public class CheckoutService {
     /** Sonucu bu süre boyunca belli olmayan siparişin yoklanması bırakılır. */
     static final Duration GIVE_UP = Duration.ofDays(2);
     private static final int BATCH = 50;
+    /** Satışa çıkacak paketler: hiçbir paket açık değilken "Yakında" olarak bunlar gösterilir (eski taslaklar gösterilmez). */
+    private static final List<String> PLANNED = List.of("STARTER", "ECONOMY", "ADVANCED");
 
     private final PaymentGateway gateway;
     private final PaymentOrderService orders;
@@ -68,13 +70,23 @@ public class CheckoutService {
     @Value("${app.payments.reconcile-enabled:true}")
     private boolean reconcileEnabled;
 
+    /** Ekranda gösterilen paketler. Satış kapalıyken de fiyatlarıyla görünürler; satın alınabilirliği available() söyler. */
     public List<PaymentResponses.Package> packages() {
-        return packages.findByActiveTrueOrderBySortOrder().stream()
+        List<CreditPackage> active = packages.findByActiveTrueOrderBySortOrder();
+        return (active.isEmpty() ? packages.findByCodeInOrderBySortOrder(PLANNED) : active).stream()
                 .map(p -> PaymentResponses.Package.of(p, referenceUnitKurus, showListPrice)).toList();
     }
 
+    /**
+     * Uygulamada gösterilen paketler. Satış web'de açık ama uygulamada kapalıysa (mağaza sürümü) boştur: uygulamadan
+     * alınamayan, başka yerde satılan paket orada gösterilmez.
+     */
+    public List<PaymentResponses.Package> mobilePackages() {
+        return available() && !mobileEnabled ? List.of() : packages();
+    }
+
     public boolean available() {
-        return gateway.available() && !packages().isEmpty();
+        return gateway.available() && !packages.findByActiveTrueOrderBySortOrder().isEmpty();
     }
 
     public boolean mobileAvailable() {

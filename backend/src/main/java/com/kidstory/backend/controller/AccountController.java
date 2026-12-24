@@ -47,7 +47,8 @@ public class AccountController {
         Optional<CreditWallet> wallet = billing.wallet(id);
         return new AccountResponse(o.firstName(), o.lastName(), o.email(), stories.emailVerified(id), o.memberSince(),
                 o.children(), o.stories(), wallet.map(CreditWallet::getStoryCreditBalance).orElse(0),
-                wallet.map(CreditWallet::getInteractiveCreditBalance).orElse(0), checkout.mobileAvailable());
+                wallet.map(CreditWallet::getInteractiveCreditBalance).orElse(0), checkout.mobileAvailable(),
+                !checkout.mobilePackages().isEmpty());
     }
 
     @PutMapping("/name")

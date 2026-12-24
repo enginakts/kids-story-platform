@@ -13,6 +13,8 @@ export type Account = {
   interactiveCredits: number;
   /** Uygulamada kredi satın alma açık mı (sunucu ayarı). */
   purchasesAvailable: boolean;
+  /** Gösterilecek paket var mı; satış açılmadan önce "Yakında" olarak görünürler. */
+  packagesVisible: boolean;
 };
 
 export const getAccount = () => api<Account>('/api/v1/account');

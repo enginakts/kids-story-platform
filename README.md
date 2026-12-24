@@ -88,7 +88,7 @@ Paketler web'de `/app/credits` sayfasındadır; ödeme iyzico'nun sayfasında ya
 
 1. `backend/.env` içinde `IYZICO_API_KEY` ve `IYZICO_SECRET_KEY` (deneme: sandbox-merchant.iyzipay.com).
 2. `IYZICO_IDENTITY_NUMBER`: iyzico alıcı kimlik numarasını zorunlu tutar, biz ebeveynden istemeyiz. Buraya yalnızca iyzico'nun yazılı bildirdiği değer yazılır.
-3. En az bir paketin açık olması: `UPDATE credit_packages SET is_active = TRUE WHERE code IN ('STARTER','ECONOMY','ADVANCED');`
+3. En az bir paketin açık olması (o zamana kadar üç paket web'de ve mobilde fiyatlarıyla, "Yakında" düğmesiyle görünür): `UPDATE credit_packages SET is_active = TRUE WHERE code IN ('STARTER','ECONOMY','ADVANCED');`
 
 Varsayılan adres deneme ortamıdır; canlı için `IYZICO_BASE_URL=https://api.iyzipay.com`. Bildirim (webhook) adresi iyzico paneline `APP_BASE_URL/payments/iyzico/webhook` olarak yazılır; bildirim gelmezse bekleyen siparişler dakikada bir sorgulanır, ödenmeyenler 30 dakika sonra kapanır. Üstü çizili fiyat `PAYMENTS_SHOW_LIST_PRICE=true` ile açılır (yasal onaydan sonra).
 

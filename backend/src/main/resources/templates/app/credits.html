@@ -17,14 +17,14 @@
 
     <p class="alert alert-danger" role="alert" th:if="${problem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${problem}">Hata.</span></p>
     <p class="alert alert-info" role="status" th:if="${limitProblem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${limitProblem}">Sınır.</span></p>
-    <p class="alert alert-info" th:unless="${available}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Satış yakında. Kredi paketleri çok yakında burada olacak.</span></p>
+    <p class="alert alert-info" th:unless="${available}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Satış yakında. Paketleri şimdiden inceleyebilirsiniz; satın alma açılınca buradan alabilirsiniz.</span></p>
     <th:block th:if="${available}">
         <div th:replace="~{fragments/layout :: verifyBanner}"></div>
         <p class="alert alert-info" th:unless="${hasContact}"><svg class="icon" aria-hidden="true"><use href="#i-map-pin"/></svg>
             <span>Ödeme ve fatura için önce <a th:href="@{/app/profile} + '#iletisim'">telefon ve adresinizi ekleyin</a>.</span></p>
     </th:block>
 
-    <section aria-labelledby="packages-title" th:if="${available}">
+    <section aria-labelledby="packages-title" th:unless="${#lists.isEmpty(packages)}">
         <h2 id="packages-title">Kredi paketleri</h2>
         <ul class="package-grid">
             <li class="card package" th:each="p : ${packages}">
@@ -37,14 +37,15 @@
                 <p th:text="${p.storyCredits} + ' Kredi · ' + ${p.storyCredits} + ' Masal'">30 Kredi · 30 Masal</p>
                 <p class="hint" th:text="'En çok ' + ${p.maxChildProfiles} + ' çocuk profili'">En çok 5 çocuk profili</p>
                 <p class="hint" th:text="'Masal başına ' + ${p.pricePerCredit} + (${p.savings} ? ' · ' + ${p.savings} + ' tasarruf' : '')">Masal başına 8,50 TL · 45 TL tasarruf</p>
-                <form th:action="@{/app/credits}" method="post" data-once>
+                <button class="btn" type="button" disabled th:unless="${available}" th:attr="aria-label=${p.name} + ': yakında'">Yakında</button>
+                <form th:if="${available}" th:action="@{/app/credits}" method="post" data-once>
                     <input type="hidden" name="packageCode" th:value="${p.code}">
                     <button class="btn btn-primary" type="submit" th:disabled="${!canBuy}"
                             th:attr="aria-label=${p.name} + ', ' + ${p.price} + ': satın al'">Satın al</button>
                 </form>
             </li>
         </ul>
-        <p class="hint">Fiyatlara KDV dahildir; tek seferlik ödemedir, abonelik değildir. Kart bilgilerinizi iyzico'nun güvenli ödeme sayfasına girersiniz, bizde saklanmaz.</p>
+        <p class="hint">Fiyatlara KDV dahildir; tek seferlik ödemedir, abonelik değildir. <span th:if="${available}">Kart bilgilerinizi iyzico'nun güvenli ödeme sayfasına girersiniz, bizde saklanmaz.</span></p>
     </section>
 
     <section aria-labelledby="orders-title" th:unless="${#lists.isEmpty(orders)}">

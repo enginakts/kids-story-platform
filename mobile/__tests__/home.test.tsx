@@ -34,6 +34,7 @@ const account = {
   storyCredits: 3,
   interactiveCredits: 1,
   purchasesAvailable: false,
+  packagesVisible: false,
 };
 const story = (id: number) => ({
   id,
@@ -135,7 +136,12 @@ describe('ana sayfa', () => {
     act(() => tree.unmount());
 
     routes['GET /account'] = () =>
-      reply(200, { ...account, storyCredits: 0, purchasesAvailable: true });
+      reply(200, {
+        ...account,
+        storyCredits: 0,
+        purchasesAvailable: true,
+        packagesVisible: true,
+      });
     await render(<HomeScreen />);
     await press('Kredi al');
     expect(mockNavigate).toHaveBeenCalledWith('Credits');
@@ -396,6 +402,31 @@ describe('krediler', () => {
     expect(button.props.accessibilityState.disabled).toBe(true);
     await press('Telefon ve adres ekle');
     expect(navigation.navigate).toHaveBeenCalledWith('BillingContact');
+  });
+
+  test('satış açılana kadar paketler fiyatıyla görünür ama alınamaz', async () => {
+    routes['GET /account'] = () =>
+      reply(200, { ...account, storyCredits: 0, packagesVisible: true });
+    await render(<HomeScreen />);
+    await press('Paketleri gör');
+    expect(mockNavigate).toHaveBeenCalledWith('Credits');
+    act(() => tree.unmount());
+    await render(<ProfileScreen />);
+    expect(shown()).toContain('Kredi paketleri');
+    act(() => tree.unmount());
+    routes['GET /account/billing-contact'] = () => reply(204);
+    routes['GET /payments/packages'] = () =>
+      reply(200, { available: false, packages: [pack] });
+    await screen(CreditsScreen);
+    expect(shown()).toContain('Satış yakında');
+    expect(shown()).toContain(pack.price);
+    expect(shown()).not.toContain('satın al');
+    expect(shown()).not.toContain('Telefon ve adres ekle');
+    const soon = tree.root.find(
+      n =>
+        n.props.accessibilityLabel === 'Yakında' && n.props.accessibilityState,
+    );
+    expect(soon.props.accessibilityState.disabled).toBe(true);
   });
 
   test('satın alma kapalıysa uygulamada paket ve giriş görünmez', async () => {

@@ -193,14 +193,19 @@ export default function CreditsScreen({ navigation, route }: Props) {
                 onPress={() => setWaiting(null)}
               />
             </View>
-          ) : data.available ? (
+          ) : data.packages.length ? (
             <>
-              {data.account.emailVerified ? null : (
+              {data.available ? null : (
+                <Text style={styles.text}>
+                  Satış yakında. Paketleri şimdiden inceleyebilirsiniz.
+                </Text>
+              )}
+              {!data.available || data.account.emailVerified ? null : (
                 <Text style={styles.text}>
                   Satın almak için önce e-posta adresinizi doğrulayın.
                 </Text>
               )}
-              {data.hasContact ? null : (
+              {!data.available || data.hasContact ? null : (
                 <View style={styles.card}>
                   <Text style={styles.text}>
                     Ödeme ve fatura için önce telefon ve adresinizi ekleyin.
@@ -238,18 +243,29 @@ export default function CreditsScreen({ navigation, route }: Props) {
                       p.savings ? ` · ${p.savings} tasarruf` : ''
                     }`}
                   </Text>
-                  <Button
-                    title={`${p.name}: satın al`}
-                    loading={buying === p.code}
-                    disabled={!canBuy || buying !== null}
-                    onPress={() => buy(p.code)}
-                  />
+                  {data.available ? (
+                    <Button
+                      title={`${p.name}: satın al`}
+                      loading={buying === p.code}
+                      disabled={!canBuy || buying !== null}
+                      onPress={() => buy(p.code)}
+                    />
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      title="Yakında"
+                      disabled
+                      onPress={() => {}}
+                    />
+                  )}
                 </View>
               ))}
               <Text style={styles.meta}>
                 Fiyatlara KDV dahildir; tek seferlik ödemedir, abonelik
-                değildir. Kart bilgilerinizi tarayıcıda açılan iyzico sayfasına
-                girersiniz, bizde saklanmaz.
+                değildir.
+                {data.available
+                  ? ' Kart bilgilerinizi tarayıcıda açılan iyzico sayfasına girersiniz, bizde saklanmaz.'
+                  : ''}
               </Text>
             </>
           ) : (

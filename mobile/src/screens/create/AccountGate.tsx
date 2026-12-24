@@ -12,7 +12,7 @@ export const isBlocked = (account: Account) =>
 type Props = {
   account: Account;
   onRecheck: () => Promise<void>;
-  /** Kredi bitince paketler ekranını açar; düğme yalnızca satın alma açıksa görünür. */
+  /** Kredi bitince paketler ekranını açar; düğme yalnızca gösterilecek paket varsa görünür. */
   onBuy?: () => void;
 };
 
@@ -55,8 +55,11 @@ export default function AccountGate({ account, onRecheck, onBuy }: Props) {
             Her masal 1 kredi kullanır. Krediniz olmadan yeni masal
             oluşturulamaz.
           </Text>
-          {onBuy && account.purchasesAvailable ? (
-            <Button title="Kredi al" onPress={onBuy} />
+          {onBuy && account.packagesVisible ? (
+            <Button
+              title={account.purchasesAvailable ? 'Kredi al' : 'Paketleri gör'}
+              onPress={onBuy}
+            />
           ) : null}
         </>
       ) : (
