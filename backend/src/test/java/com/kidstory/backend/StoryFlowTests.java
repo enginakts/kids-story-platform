@@ -327,7 +327,8 @@ class StoryFlowTests {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         java.util.List<Object> mine = JsonPath.read(reel, "$[?(@.id == " + storyId + ")]");
         assertThat(mine).hasSize(1);
-        assertThat(reel).doesNotContain("Ada").contains("Minik");
+        // Yalnızca bu masal: veritabanı ortak, başka testler gerçek adla masal yayımlayabilir
+        assertThat(mine.toString()).doesNotContain("Ada").contains("Minik");
         assertThat((Object) JsonPath.read(reel, "$[?(@.id == " + storyId + ")].scenes[0].audioUrl")).asString().doesNotContain("audio");
         assertThat((Object) JsonPath.read(reel, "$[?(@.id == " + storyId + ")].recipe.childId")).asString().contains("null");
         mvc.perform(get(reels + "/" + storyId + "/scenes/1/audio").header("Authorization", "Bearer " + viewer)).andExpect(status().isNotFound());
