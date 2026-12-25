@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Button from '../../components/Button';
 import FormError from '../../components/FormError';
+import GoogleButton from '../../components/GoogleButton';
 import TextField, { type TextFieldRef } from '../../components/TextField';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -92,6 +93,7 @@ export default function LoginScreen({ navigation }: Props) {
         />
       </View>
       <Button title="Giriş yap" onPress={submit} loading={loading} />
+      <GoogleButton title="Google ile giriş yap" onError={setFormError} />
     </AuthLayout>
   );
 }

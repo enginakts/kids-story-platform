@@ -42,6 +42,13 @@ public class AuthService {
         parent.setPasswordHash(passwordEncoder.encode(request.password()));
         parent.setFirstName(request.firstName().trim());
         parent.setLastName(request.lastName().trim());
+        open(parent, ipAddress);
+        events.publishEvent(new ParentRegisteredEvent(parent.getId()));
+        return parent;
+    }
+
+    /** Yeni hesabı onay kaydı ve hediye kredilerle açar (parolayla ve Google ile kayıtta ortak). */
+    void open(Parent parent, String ipAddress) {
         parent.setRole(roles.findByName(Role.PARENT).orElseThrow());
         parents.save(parent);
 
@@ -53,7 +60,5 @@ public class AuthService {
         consents.save(consent);
 
         billing.openFreeAccount(parent);
-        events.publishEvent(new ParentRegisteredEvent(parent.getId()));
-        return parent;
     }
 }

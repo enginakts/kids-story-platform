@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.List;
 import java.util.Map;
 
-/** Reels: ebeveynlerin paylaştığı, yöneticinin onayladığı masallar. Yalnızca giriş yapmış ebeveynler görür. */
+/** Reels: ebeveynlerin paylaştığı, yöneticinin onayladığı masallar. Yalnızca kredi paketi almış ebeveynler görür (diğerlerine 409 PLAN_REQUIRED). */
 @ApiController
 @RequestMapping("/api/v1/reels")
 @RequiredArgsConstructor
@@ -41,14 +41,14 @@ public class ReelController {
     }
 
     @GetMapping("/{id}/scenes/{number}/image")
-    ResponseEntity<Resource> image(@PathVariable Long id, @PathVariable int number) {
-        ReelService.MediaFile file = reels.image(id, number);
+    ResponseEntity<Resource> image(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id, @PathVariable int number) {
+        ReelService.MediaFile file = reels.image(parentId(jwt), id, number);
         return StoryController.media(file.resource(), file.mimeType());
     }
 
     @GetMapping("/{id}/scenes/{number}/audio")
-    ResponseEntity<Resource> audio(@PathVariable Long id, @PathVariable int number) {
-        ReelService.MediaFile file = reels.audio(id, number);
+    ResponseEntity<Resource> audio(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id, @PathVariable int number) {
+        ReelService.MediaFile file = reels.audio(parentId(jwt), id, number);
         return StoryController.media(file.resource(), file.mimeType());
     }
 

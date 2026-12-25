@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Button from '../../components/Button';
 import Checkbox from '../../components/Checkbox';
 import FormError from '../../components/FormError';
+import GoogleButton from '../../components/GoogleButton';
 import TextField, { type TextFieldRef } from '../../components/TextField';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -138,6 +139,7 @@ export default function RegisterScreen({ navigation }: Props) {
         onayladığımı kabul ediyorum.
       </Checkbox>
       <Button title="Hesap oluştur" onPress={submit} loading={loading} />
+      <GoogleButton title="Google ile devam et" onError={setFormError} />
     </AuthLayout>
   );
 }

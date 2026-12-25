@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head('Uygulamaya dön')}"></th:block>
+    <!-- Tarayıcı izin verirse uygulama kendiliğinden açılır; vermezse düğmeye dokunulur. Kod tek kullanımlıktır. -->
+    <meta http-equiv="refresh" th:if="${code}" th:attr="content=|0;url=masaldunyasi://giris?code=${code}|">
+</head>
+<body>
+<svg th:replace="~{fragments/layout :: icons}"></svg>
+<!-- Uygulamadan başlatılan Google girişinin son sayfası. Tarayıcıda oturum açılmaz. -->
+<main id="main" class="auth">
+    <div class="card" style="text-align:center">
+        <svg class="apple" aria-hidden="true" style="width:64px;height:64px;color:var(--red);margin:0 auto var(--space-3)"><use href="#apple"/></svg>
+        <th:block th:if="${code}">
+            <h1>Google hesabınız doğrulandı</h1>
+            <p>Uygulama kendiliğinden açılmazsa aşağıdaki düğmeye dokunun.</p>
+            <p class="alert alert-info" style="text-align:left" role="status" th:if="${passwordClosed}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>E-posta adresiniz daha önce doğrulanmadığı için hesabın eski parolası güvenliğiniz için kapatıldı. İsterseniz Profil sayfasından yeni parola belirleyebilirsiniz.</span></p>
+        </th:block>
+        <th:block th:unless="${code}">
+            <h1>Giriş yapılamadı</h1>
+            <p role="alert" th:text="${problem}">Google ile giriş tamamlanamadı.</p>
+        </th:block>
+        <div class="btn-row" style="justify-content:center;margin-top:var(--space-5)">
+            <a class="btn btn-primary" th:href="${code} ? |masaldunyasi://giris?code=${code}| : 'masaldunyasi://giris'">Uygulamaya dön</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

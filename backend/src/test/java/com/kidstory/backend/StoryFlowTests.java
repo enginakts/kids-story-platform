@@ -310,6 +310,10 @@ class StoryFlowTests {
                 {"email":"%s","password":"Parola123!","firstName":"B","lastName":"C","consent":true}
                 """.formatted(UUID.randomUUID() + "@example.com"))).andReturn().getResponse().getContentAsString(), "$.accessToken");
         String reels = "/api/v1/reels";
+        // Paket almamış ebeveyne kapalı; paket alınca açılır
+        mvc.perform(get(reels).header("Authorization", "Bearer " + viewer)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PLAN_REQUIRED"));
+        TestPlans.give(jdbc, viewer);
         // Onaydan önce akışta yok
         mvc.perform(get(reels).header("Authorization", "Bearer " + viewer))
                 .andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isEmpty());

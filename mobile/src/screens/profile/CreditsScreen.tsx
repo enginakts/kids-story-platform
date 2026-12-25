@@ -158,6 +158,12 @@ export default function CreditsScreen({ navigation, route }: Props) {
       {data ? (
         <View style={styles.sections}>
           <FormError message={error ?? loadError} />
+          {data.account.planUntil ? (
+            <Text style={styles.text}>
+              {data.account.planNotice ??
+                `Planınız ${data.account.planUntil} gününe kadar geçerli.`}
+            </Text>
+          ) : null}
           {route.params?.notice && !paid ? (
             <Text style={styles.text} accessibilityRole="alert">
               {route.params.notice}
@@ -200,6 +206,10 @@ export default function CreditsScreen({ navigation, route }: Props) {
                   Satış yakında. Paketleri şimdiden inceleyebilirsiniz.
                 </Text>
               )}
+              <Text style={styles.text}>
+                Her paket Keşfet'i de açar: diğer ailelerin paylaştığı masalları
+                okuyup dinleyebilirsiniz. Gelişmiş Paket'te Keşfet reklamsızdır.
+              </Text>
               {!data.available || data.account.emailVerified ? null : (
                 <Text style={styles.text}>
                   Satın almak için önce e-posta adresinizi doğrulayın.
@@ -238,6 +248,11 @@ export default function CreditsScreen({ navigation, route }: Props) {
                         : ''
                     }`}
                   </Text>
+                  <Text style={styles.text}>
+                    {`${p.validityMonths} ay geçerli · Keşfet ${
+                      p.adFree ? 'reklamsız' : 'reklamlı'
+                    }`}
+                  </Text>
                   <Text style={styles.meta}>
                     {`Masal başına ${p.pricePerCredit}${
                       p.savings ? ` · ${p.savings} tasarruf` : ''
@@ -260,6 +275,14 @@ export default function CreditsScreen({ navigation, route }: Props) {
                   )}
                 </View>
               ))}
+              <Text style={styles.meta}>
+                Süre satın aldığınız gün başlar. Süre bitince paketten kalan
+                krediler silinir, Keşfet kapanır ve çocuk profili sınırı
+                ücretsiz plana döner; oluşturduğunuz masallar ve ekli çocuk
+                profilleri kalır. Süre bitmeden yeni paket alırsanız kalan
+                kredileriniz en geç biten paketin süresine kadar geçerli olur.
+                Kayıtta verilen hediye krediler süresizdir.
+              </Text>
               <Text style={styles.meta}>
                 Fiyatlara KDV dahildir; tek seferlik ödemedir, abonelik
                 değildir.

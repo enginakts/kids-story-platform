@@ -153,6 +153,17 @@ export default function HomeScreen() {
           />
         ) : null}
 
+        {data?.account.planNotice ? (
+          <View style={styles.group} accessibilityRole="alert">
+            <Text style={styles.planNotice}>{data.account.planNotice}</Text>
+            <Button
+              variant="secondary"
+              title="Paketleri gör"
+              onPress={() => navigation.navigate('Credits')}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.hero}>
           <Text style={styles.heroTitle}>Çocuğunuza özel yeni bir masal</Text>
           <Text style={styles.heroText}>
@@ -294,6 +305,7 @@ const styles = StyleSheet.create({
   },
   heroTitle: { ...type.title, color: colors.background },
   heroText: { ...type.body, color: colors.surfaceMuted },
+  planNotice: { ...type.body, color: colors.ink },
   heroNote: { ...type.label, color: colors.surfaceMuted, textAlign: 'center' },
   children: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   child: {

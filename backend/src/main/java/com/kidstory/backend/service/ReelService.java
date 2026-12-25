@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reels: ebeveynlerin paylaştığı ve yöneticinin onayladığı masalların akışı (yalnızca giriş yapmış ebeveynler görür).
+ * Reels: ebeveynlerin paylaştığı ve yöneticinin onayladığı masalların akışı (yalnızca kredi paketi almış ebeveynler görür).
  * Yayında olma koşulu veritabanında da korunur: published_at yalnızca PUBLIC + APPROVED + COMPLETED masalda dolu olabilir.
  */
 @Service
@@ -30,10 +30,12 @@ public class ReelService {
 
     private final JdbcTemplate jdbc;
     private final MediaStorage storage;
+    private final BillingService billing;
 
     /** page: 0'dan başlar; en yeni paylaşılan önce. */
     @Transactional(readOnly = true)
     public List<ReelResponse> feed(Long viewerId, int page) {
+        billing.requirePlan(viewerId);
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT s.id, s.title, s.theme, s.narration_style, s.total_scenes, s.personalized_used, s.published_at, s.parent_id,
                        s.primary_character_id, s.primary_location_id, s.share_real_name, s.child_name, c.name AS current_child_name,
@@ -56,6 +58,7 @@ public class ReelService {
 
     @Transactional
     public int like(Long viewerId, Long storyId, boolean on) {
+        billing.requirePlan(viewerId);
         published(storyId);
         if (on) {
             jdbc.update("INSERT INTO story_likes (story_id, parent_id) VALUES (?, ?) ON CONFLICT DO NOTHING", storyId, viewerId);
@@ -67,7 +70,8 @@ public class ReelService {
     }
 
     @Transactional(readOnly = true)
-    public MediaFile image(Long storyId, int sceneNumber) {
+    public MediaFile image(Long viewerId, Long storyId, int sceneNumber) {
+        billing.requirePlan(viewerId);
         published(storyId);
         String key = sceneColumn(storyId, sceneNumber, "image_url");
         Resource resource = storage.load(key).orElseThrow(() -> new NotFoundException("Resim bulunamadı"));
@@ -76,7 +80,8 @@ public class ReelService {
 
     /** Ad gizleniyorsa asıl ses (çocuğun adını okur) paylaşılmaz; onun yerine Keşfet sesi çalınır. */
     @Transactional(readOnly = true)
-    public MediaFile audio(Long storyId, int sceneNumber) {
+    public MediaFile audio(Long viewerId, Long storyId, int sceneNumber) {
+        billing.requirePlan(viewerId);
         Map<String, Object> story = published(storyId);
         String key = sceneColumn(storyId, sceneNumber, hidesName(story) ? "reel_audio_url" : "audio_url");
         Resource resource = storage.load(key).orElseThrow(() -> new NotFoundException("Ses bulunamadı"));

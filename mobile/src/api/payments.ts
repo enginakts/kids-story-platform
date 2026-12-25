@@ -12,6 +12,10 @@ export type CreditPackage = {
   badge: string | null;
   /** Bu paketi alan hesabın ekleyebileceği en çok çocuk profili. */
   maxChildProfiles?: number;
+  /** Satın alma gününden itibaren geçerlilik. */
+  validityMonths: number;
+  /** Keşfet bu pakette reklamsızdır. */
+  adFree: boolean;
 };
 
 export type Order = {

@@ -21,6 +21,15 @@ public class CreditPackage extends CreatedEntity {
     /** Bu paketi alan hesabın ekleyebileceği en çok çocuk profili. */
     @Column(name = "max_child_profiles", nullable = false)
     private int maxChildProfiles = 3;
+
+    /** Satın alma gününden itibaren geçerlilik (ay): krediler, Keşfet ve çocuk sınırı bu süreyle sınırlıdır. */
+    @Column(name = "validity_months", nullable = false)
+    private int validityMonths = 12;
+
+    /** Keşfet bu pakette reklamsızdır. */
+    @Column(name = "ad_free", nullable = false)
+    private boolean adFree;
+
     @Column(name = "price_kurus", nullable = false)
     private int priceKurus;
 

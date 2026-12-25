@@ -8,6 +8,7 @@ import com.kidstory.backend.exception.FieldValidationException;
 import com.kidstory.backend.exception.NotFoundException;
 import com.kidstory.backend.exception.PlanLimitException;
 import com.kidstory.backend.security.AppUser;
+import com.kidstory.backend.service.BillingService;
 import com.kidstory.backend.service.ChildProfileService;
 import com.kidstory.backend.service.StoryService;
 import jakarta.validation.Valid;
@@ -37,6 +38,7 @@ public class ChildPageController {
 
     private final ChildProfileService service;
     private final StoryService stories;
+    private final BillingService billing;
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("tr"))
             .withZone(ZoneId.of("Europe/Istanbul"));
@@ -135,6 +137,7 @@ public class ChildPageController {
         model.addAttribute("emailVerified", stories.emailVerified(user.id()));
         model.addAttribute("children", service.list(user.id()));
         model.addAttribute("limitReached", service.limitReached(user.id()));
+        billing.planNotice(user.id()).ifPresent(notice -> model.addAttribute("planNotice", notice));
         stories.latestUnsaved(user.id(), null).ifPresent(l -> model.addAttribute("latest", l));
         return "app/children";
     }

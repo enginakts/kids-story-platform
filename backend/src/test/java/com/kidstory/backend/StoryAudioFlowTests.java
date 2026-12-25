@@ -240,6 +240,7 @@ class StoryAudioFlowTests {
         // Keşfet sesi ayrı dosyada; asıl ses değişmez
         assertThat(jdbc.queryForObject("SELECT count(*) FROM story_scenes WHERE story_id = ? AND reel_audio_url LIKE '%/reel-scene-%' AND audio_url NOT LIKE '%reel%'",
                 Integer.class, storyId)).isEqualTo(4);
+        TestPlans.give(jdbc, token);
         mvc.perform(get("/api/v1/reels").header("Authorization", "Bearer " + token))
                 .andExpect(content().string(containsString("/api/v1/reels/" + storyId + "/scenes/1/audio")));
         mvc.perform(get("/api/v1/reels/" + storyId + "/scenes/1/audio").header("Authorization", "Bearer " + token))

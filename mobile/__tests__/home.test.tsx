@@ -35,6 +35,10 @@ const account = {
   interactiveCredits: 1,
   purchasesAvailable: false,
   packagesVisible: false,
+  planUntil: null,
+  planNotice: null,
+  discoverAds: true,
+  hasPassword: true,
 };
 const story = (id: number) => ({
   id,
@@ -144,6 +148,15 @@ describe('ana sayfa', () => {
       });
     await render(<HomeScreen />);
     await press('Kredi al');
+    expect(mockNavigate).toHaveBeenCalledWith('Credits');
+  });
+
+  test('plan bitmek üzereyse uyarır ve paketlere götürür', async () => {
+    const planNotice = 'Planınız 2 Ocak 2027 günü bitiyor.';
+    routes['GET /account'] = () => reply(200, { ...account, planNotice });
+    await render(<HomeScreen />);
+    expect(shown()).toContain(planNotice);
+    await press('Paketleri gör');
     expect(mockNavigate).toHaveBeenCalledWith('Credits');
   });
 
@@ -282,7 +295,7 @@ describe('profil', () => {
         detail: 'Geçersiz',
         errors: { currentPassword: 'Mevcut parola yanlış' },
       });
-    await screen(ChangePasswordScreen);
+    await screen(ChangePasswordScreen, { hasPassword: true });
     await type('Mevcut parola', 'yanlis');
     await type('Yeni parola', 'YeniParola1');
     await press('Parolayı değiştir');
@@ -295,7 +308,7 @@ describe('profil', () => {
   });
 
   test('hesap silme: onay ve parola ister, silinince oturum kapanır', async () => {
-    await screen(DeleteAccountScreen);
+    await screen(DeleteAccountScreen, { hasPassword: true });
     await press('Kalıcı olarak sil');
     expect(calls).toHaveLength(0);
     expect(shown()).toContain('Parolanızı yazın');
@@ -314,6 +327,25 @@ describe('profil', () => {
     });
     expect(mockLogout).toHaveBeenCalled();
   });
+
+  test('Google ile açılan hesapta parola sorulmaz; yeniden giriş gerekiyorsa söylenir', async () => {
+    await screen(DeleteAccountScreen, { hasPassword: false });
+    await type('Onaylamak için SİL yazın', 'SİL');
+    routes['POST /account/delete'] = () =>
+      reply(400, {
+        detail: 'Geçersiz',
+        errors: { password: 'Google ile yeniden giriş yapın' },
+      });
+    await press('Kalıcı olarak sil');
+    expect(shown()).toContain('Google ile yeniden giriş yapın');
+
+    routes['POST /account/password'] = () => reply(204);
+    await screen(ChangePasswordScreen, { hasPassword: false });
+    expect(shown()).not.toContain('Mevcut parola');
+    await type('Yeni parola', 'YeniParola1');
+    await press('Parolayı kaydet');
+    expect(shown()).toContain('Parolanız kaydedildi');
+  });
 });
 
 describe('krediler', () => {
@@ -326,6 +358,8 @@ describe('krediler', () => {
     savings: '45 TL',
     listPrice: null,
     badge: 'En Avantajlı',
+    validityMonths: 6,
+    adFree: false,
   };
   const order = (status: string) => ({
     orderNo: 'MD-1',
@@ -420,7 +454,8 @@ describe('krediler', () => {
     await screen(CreditsScreen);
     expect(shown()).toContain('Satış yakında');
     expect(shown()).toContain(pack.price);
-    expect(shown()).not.toContain('satın al');
+    expect(shown()).toContain('6 ay geçerli · Keşfet reklamlı');
+    expect(shown()).not.toContain(buy);
     expect(shown()).not.toContain('Telefon ve adres ekle');
     const soon = tree.root.find(
       n =>

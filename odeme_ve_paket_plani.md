@@ -65,9 +65,10 @@ Projedeki dokümanlardan (`README.md`, `platform_mimari_ve_veritabani_rehberi.md
 Fiyat listesi: 99 TL – 255 TL – 400 TL. **1 kredi = 1 masal.**
 
 İlkeler:
-- Krediler **son kullanma tarihsiz** (karar bölüm 11'de).
+- **Süre:** Başlangıç 3 ay, Ekonomik 6 ay, Gelişmiş 12 ay. Süre bitince paketten kalan krediler silinir, Keşfet kapanır, çocuk sınırı ücretsiz plana döner; masallar ve ekli çocuklar kalır. Yeni paket kalan kredilerin süresini de uzatır. Hediye krediler süresizdir.
 - Etkileşimli masal kredisi **satılmaz**; özellik çıkana kadar pakette yer almaz.
-- Paketler arasında yalnızca miktar ve birim fiyat farkı vardır, özellik farkı yoktur.
+- Mobil uygulamadaki **Keşfet yalnızca paket alanlara açıktır**; hediye krediler yetmez, iade edilen ya da süresi biten paket erişimi kapatır. Başlangıç ve Ekonomik pakette Keşfet **reklamlı**, Gelişmiş pakette **reklamsızdır**. Şimdilik reklam yerinde kendi tanıtımımız çıkar; reklam ağı seçilmedi.
+- Paketler miktar, birim fiyat, süre, çocuk sınırı ve Keşfet reklamında ayrışır.
 - Fiyat, üstü çizili fiyat ve rozet veritabanında durur; değiştirmek kod gerektirmez.
 - "Masal başına" ve "tasarruf" değerleri ekranda **hesaplanır**, elle yazılmaz.
 
@@ -382,7 +383,7 @@ sandbox'ı ve sahte sağlayıcı (ağ olmadan) ile test yazılır. Testler gerç
 **Kararlar (sizden):**
 1. ~~Paket içerikleri ve fiyatlar~~ → **Karar verildi:** 99 / 255 / 400 TL (bölüm 3). Birim maliyet
    ölçümünde net/kredi değerinin altında kalınıp kalınmadığı yine kontrol edilecek.
-2. Krediler süresiz mi, yoksa süreli mi?
+2. ~~Krediler süresiz mi, yoksa süreli mi?~~ → **Karar verildi:** 3 / 6 / 12 ay (bölüm 3). Ücretli kredinin süreyle silinmesi hukuki incelemeden geçecek.
 3. Mobil fiyat web fiyatıyla **aynı mı** olsun (mağaza payı eriyip net geliri düşürür) yoksa farklı mı?
 4. Kayıt hediyesi: 3 kredi aynen kalsın mı? (Kötüye kullanım için bir kişi çok hesap açabilir; e-posta
    doğrulaması ve cihaz/IP sınırı düşünülmeli.)

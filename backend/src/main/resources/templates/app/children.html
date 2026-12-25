@@ -10,6 +10,8 @@
     <div th:replace="~{fragments/layout :: verifyBanner}"></div>
     <p class="alert alert-success" role="status" th:if="${notice}"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span th:text="${notice}">Tamam.</span></p>
     <p class="alert alert-danger" role="alert" th:if="${problem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${problem}">Hata.</span></p>
+    <p class="alert alert-info" role="status" th:if="${passwordClosed}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Google hesabınız bağlandı. E-posta adresiniz daha önce doğrulanmadığı için hesabın eski parolası güvenliğiniz için kapatıldı. <a th:href="@{/app/profile} + '#parola'">Yeni parola belirleyin</a></span></p>
+    <p class="alert alert-info" role="status" th:if="${planNotice}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span><span th:text="${planNotice}">Planınız bitiyor.</span> <a th:href="@{/app/credits}">Paketleri gör</a></span></p>
     <aside th:replace="~{fragments/layout :: latestUnsaved(${latest}, false)}"></aside>
     <header class="page-head">
         <div>

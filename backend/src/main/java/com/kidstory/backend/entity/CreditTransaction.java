@@ -13,7 +13,9 @@ public class CreditTransaction extends CreatedEntity {
         /** Doğrulanmış ödemeyle gelen kredi. */
         PURCHASE,
         /** Ödeme iadesi ya da kart itirazı sonrası geri alınan kredi. */
-        REVERSAL
+        REVERSAL,
+        /** Plan süresi bitince silinen, kullanılmamış plan kredisi. */
+        EXPIRY
     }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -38,6 +40,10 @@ public class CreditTransaction extends CreatedEntity {
 
     @Column(name = "interactive_credit_amount", nullable = false)
     private int interactiveCreditAmount;
+
+    /** STORY_SPEND: harcanan kredi plan kredisiydi. */
+    @Column(name = "from_plan", nullable = false)
+    private boolean fromPlan;
 
     private String description;
 }

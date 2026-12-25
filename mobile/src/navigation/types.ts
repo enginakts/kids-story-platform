@@ -39,6 +39,7 @@ export type RootStackParamList = {
   /** Kredi paketleri ve satın alma geçmişi. */
   /** notice: plan sınırından gelindiyse nedeni. */
   Credits: { notice: string } | undefined;
-  ChangePassword: undefined;
-  DeleteAccount: undefined;
+  /** hasPassword false: hesap Google ile açıldı, parola sorulmaz. */
+  ChangePassword: { hasPassword: boolean };
+  DeleteAccount: { hasPassword: boolean };
 };

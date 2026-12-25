@@ -38,6 +38,14 @@ class AccountFlowTests {
     @Autowired RecordingEmailSender mail;
 
     @Test
+    void googleSignInIsHiddenWithoutKeys() throws Exception {
+        mvc.perform(get("/login")).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Google ile"))));
+        mvc.perform(get("/api/v1/auth/google")).andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(post("/api/v1/auth/google/start")).andExpect(status().isConflict());
+        mvc.perform(get("/auth/google")).andExpect(redirectedUrl("/login?google=hata"));
+    }
+
+    @Test
     void registrationSendsVerificationLinkThatVerifiesOnce() throws Exception {
         String email = email();
         register(email);

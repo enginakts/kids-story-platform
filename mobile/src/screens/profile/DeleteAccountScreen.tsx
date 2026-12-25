@@ -23,8 +23,9 @@ const DELETED = [
   'Kredi ve kullanım geçmişiniz, açık oturumlarınız',
 ];
 
-/** Kalıcı silme iki güvence ister: "SİL" yazmak ve parola. */
-export default function DeleteAccountScreen({ navigation }: Props) {
+/** Kalıcı silme iki güvence ister: "SİL" yazmak ve parola (parolasız hesapta yeni yapılmış Google girişi). */
+export default function DeleteAccountScreen({ navigation, route }: Props) {
+  const { hasPassword } = route.params;
   const { logout } = useAuth();
   const [word, setWord] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +36,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
     submit(
       {
         confirmWord: word.trim() ? undefined : 'Onaylamak için SİL yazın',
-        password: password ? undefined : 'Parolanızı yazın',
+        password: password || !hasPassword ? undefined : 'Parolanızı yazın',
       },
       async () => {
         await deleteAccount(word.trim(), password);
@@ -72,17 +73,28 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           returnKeyType="next"
           onSubmitEditing={() => passwordRef.current?.focus()}
         />
-        <TextField
-          ref={passwordRef}
-          label="Parolanız"
-          value={password}
-          onChangeText={setPassword}
-          error={errors.password}
-          password
-          autoComplete="current-password"
-          textContentType="password"
+        {hasPassword ? (
+          <TextField
+            ref={passwordRef}
+            label="Parolanız"
+            value={password}
+            onChangeText={setPassword}
+            error={errors.password}
+            password
+            autoComplete="current-password"
+            textContentType="password"
+          />
+        ) : (
+          <Text style={styles.text}>
+            Hesabınızın parolası yok: silmek için son 10 dakika içinde Google
+            ile giriş yapmış olmalısınız.
+          </Text>
+        )}
+        <FormError
+          message={
+            hasPassword ? formError : formError ?? errors.password ?? null
+          }
         />
-        <FormError message={formError} />
         <Button
           variant="danger"
           title="Kalıcı olarak sil"

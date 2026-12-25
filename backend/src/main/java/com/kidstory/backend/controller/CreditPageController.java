@@ -40,6 +40,8 @@ public class CreditPageController {
             model.addAttribute("limitProblem", "Planınızda en çok " + childLimit + " çocuk profili olabilir. Daha fazlası için bir kredi paketi seçebilirsiniz.");
         }
         model.addAttribute("user", user);
+        billing.plan(user.id()).ifPresent(plan -> model.addAttribute("planUntil", plan.untilText()));
+        billing.planNotice(user.id()).ifPresent(notice -> model.addAttribute("planNotice", notice));
         model.addAttribute("wallet", billing.wallet(user.id()).orElse(null));
         model.addAttribute("available", checkout.available());
         model.addAttribute("packages", checkout.packages());

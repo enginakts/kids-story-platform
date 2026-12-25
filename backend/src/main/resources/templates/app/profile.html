@@ -56,10 +56,11 @@
         </form>
 
         <div id="parola" class="profile-subsection">
-            <h3>Parola değiştir</h3>
+            <h3 th:text="${p.hasPassword} ? 'Parola değiştir' : 'Parola belirle'">Parola değiştir</h3>
+            <p class="muted" th:unless="${p.hasPassword}">Hesabınıza Google ile giriyorsunuz. İsterseniz e-posta ve parolayla da girebilmek için parola belirleyin.</p>
             <form class="form" th:action="@{/app/profile/password}" method="post">
                 <div class="form-row">
-                    <div class="field">
+                    <div class="field" th:if="${p.hasPassword}">
                         <label for="currentPassword">Mevcut parola</label>
                         <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required>
                     </div>
@@ -70,8 +71,8 @@
                     </div>
                 </div>
                 <div class="btn-row">
-                    <button class="btn btn-secondary" type="submit">Parolayı değiştir</button>
-                    <a class="btn btn-ghost" th:href="@{/forgot-password}">Parolamı unuttum</a>
+                    <button class="btn btn-secondary" type="submit" th:text="${p.hasPassword} ? 'Parolayı değiştir' : 'Parolayı kaydet'">Parolayı değiştir</button>
+                    <a class="btn btn-ghost" th:if="${p.hasPassword}" th:href="@{/forgot-password}">Parolamı unuttum</a>
                 </div>
             </form>
         </div>
@@ -130,7 +131,7 @@
         <p class="hint">İndirilen dosya: hesap ve iletişim bilgileriniz, siparişleriniz, kredi hareketleriniz, çocuklarınızın takma adları ve masallarınızın başlık ve metinleri (JSON). Resim ve sesler dahil değildir.</p>
     </section>
 
-    <!-- Tehlikeli bölge: hesabı kalıcı silme. Onay penceresi (dialog) iki güvence ister: "SİL" ve parola. -->
+    <!-- Tehlikeli bölge: hesabı kalıcı silme. Onay penceresi (dialog) iki güvence ister: "SİL" ve parola (parolasız hesapta yeni yapılmış Google girişi). -->
     <section id="sil" class="danger-zone" aria-labelledby="danger-title">
         <h2 id="danger-title"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Tehlikeli bölge</h2>
         <p>Hesabınızı silerseniz bütün verileriniz kalıcı olarak silinir ve geri getirilemez.</p>
@@ -158,7 +159,8 @@
                     <label for="confirmWord">Onaylamak için <strong>SİL</strong> yazın</label>
                     <input id="confirmWord" name="confirmWord" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
                 </div>
-                <div class="field">
+                <p class="hint" th:unless="${p.hasPassword}">Hesabınızın parolası yok: silmek için son 10 dakika içinde Google ile giriş yapmış olmalısınız.</p>
+                <div class="field" th:if="${p.hasPassword}">
                     <label for="deletePassword">Parolanız</label>
                     <input id="deletePassword" name="password" type="password" autocomplete="current-password" required>
                 </div>

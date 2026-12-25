@@ -190,6 +190,7 @@ public class AccountService {
     public void resetPassword(String raw, String newPassword) {
         Parent parent = consume(raw, AccountToken.Type.PASSWORD_RESET).getParent();
         parent.setPasswordHash(passwordEncoder.encode(newPassword));
+        parent.setPasswordSet(true);
         parents.flush();
         refreshTokens.revokeAll(parent.getId());
         loginAttempts.resetParent(parent.getEmail());

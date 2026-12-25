@@ -43,6 +43,11 @@ public class ProfileService {
     /** Korunan yayımlanmış masallarda çocuğun adının yerine geçen nötr ad (ekler buna göre çekimlenir: Minik'in, Minik'e). */
     static final String NEUTRAL_NAME = "Minik";
 
+    /** Parolasız hesapta parola yerine yakın zamanda yapılmış Google girişi istenir. */
+    private static final int GOOGLE_CONFIRM_MINUTES = 10;
+    static final String GOOGLE_CONFIRM_MESSAGE = "Güvenliğiniz için çıkış yapıp Google ile yeniden giriş yapın, ardından "
+            + GOOGLE_CONFIRM_MINUTES + " dakika içinde bu işlemi tekrarlayın.";
+
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokens;
@@ -50,13 +55,14 @@ public class ProfileService {
     private final MediaStorage storage;
     private final ApplicationEventPublisher events;
 
-    public record Overview(String firstName, String lastName, String email, Instant memberSince, long children, long stories) {
+    public record Overview(String firstName, String lastName, String email, Instant memberSince, long children, long stories,
+                           boolean hasPassword) {
     }
 
     @Transactional(readOnly = true)
     public Overview overview(Long parentId) {
         return jdbc.query("""
-                SELECT p.first_name, p.last_name, p.email, p.created_at,
+                SELECT p.first_name, p.last_name, p.email, p.created_at, p.password_set,
                        (SELECT count(*) FROM child_profiles c WHERE c.parent_id = p.id AND c.is_active) AS children,
                        (SELECT count(*) FROM stories s WHERE s.parent_id = p.id AND s.saved_at IS NOT NULL) AS stories
                 FROM parents p WHERE p.id = ?""",
@@ -65,7 +71,8 @@ public class ProfileService {
                         throw new NotFoundException("Hesap bulunamadı");
                     }
                     return new Overview(rs.getString("first_name"), rs.getString("last_name"), rs.getString("email"),
-                            rs.getTimestamp("created_at").toInstant(), rs.getLong("children"), rs.getLong("stories"));
+                            rs.getTimestamp("created_at").toInstant(), rs.getLong("children"), rs.getLong("stories"),
+                            rs.getBoolean("password_set"));
                 }, parentId);
     }
 
@@ -83,7 +90,7 @@ public class ProfileService {
         jdbc.update("UPDATE parents SET first_name = ?, last_name = ?, updated_at = now() WHERE id = ?", first, last, parentId);
     }
 
-    /** Mevcut parola doğrulanır; yeni parola kayıttaki kurala uyar (8-72 karakter). Bu cihaz dahil bütün oturumlar (web ve mobil) kapatılır. */
+    /** Mevcut parola (parolasız hesapta yakın zamanlı Google girişi) doğrulanır; yeni parola kayıttaki kurala uyar (8-72 karakter). Bu cihaz dahil bütün oturumlar (web ve mobil) kapatılır. */
     @Transactional
     public void changePassword(Long parentId, String currentPassword, String newPassword) {
         confirmPassword(parentId, currentPassword, "currentPassword", "Mevcut parola yanlış");
@@ -96,7 +103,7 @@ public class ProfileService {
         if (passwordMatches(parentId, newPassword)) {
             throw new FieldValidationException("newPassword", "Yeni parola mevcut parolayla aynı olamaz");
         }
-        jdbc.update("UPDATE parents SET password_hash = ?, updated_at = now() WHERE id = ?", passwordEncoder.encode(newPassword), parentId);
+        jdbc.update("UPDATE parents SET password_hash = ?, password_set = TRUE, updated_at = now() WHERE id = ?", passwordEncoder.encode(newPassword), parentId);
         refreshTokens.revokeAll(parentId);
     }
 
@@ -111,7 +118,9 @@ public class ProfileService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("olusturulma", OffsetDateTime.now().toString());
         out.put("hesap", new LinkedHashMap<>(Map.of("ad", o.firstName(), "soyad", o.lastName(), "eposta", o.email(),
-                "uyelikTarihi", o.memberSince().toString())));
+                "uyelikTarihi", o.memberSince().toString(),
+                "googleHesabiBagli", Boolean.TRUE.equals(jdbc.queryForObject("SELECT google_subject IS NOT NULL FROM parents WHERE id = ?",
+                        Boolean.class, parentId)))));
         out.put("iletisim", jdbc.query("SELECT phone, city, address FROM billing_contacts WHERE parent_id = ?", rs -> rs.next()
                 ? Map.of("telefon", rs.getString("phone"), "il", rs.getString("city"), "adres", rs.getString("address")) : null, parentId));
         List<Map<String, Object>> children = new ArrayList<>();
@@ -176,7 +185,8 @@ public class ProfileService {
     }
 
     /**
-     * Hesabı kalıcı olarak siler. confirmWord "SİL" olmalı (Türkçe klavyesi olmayanlar için "SIL" de kabul) ve parola doğru olmalı.
+     * Hesabı kalıcı olarak siler. confirmWord "SİL" olmalı (Türkçe klavyesi olmayanlar için "SIL" de kabul) ve parola doğru olmalı
+     * (parolasız hesapta son 10 dakikada Google ile giriş yapılmış olmalı).
      * Hata olursa işlem geri alınır, hiçbir şey silinmez.
      */
     @Transactional
@@ -276,7 +286,15 @@ public class ProfileService {
 
     /** Açık oturumda parola onayı da giriş gibi kilitlenir: oturumu ele geçiren biri parolayı deneyerek bulamasın. */
     private void confirmPassword(Long parentId, String raw, String field, String wrongMessage) {
-        String email = overview(parentId).email();
+        Overview account = overview(parentId);
+        if (!account.hasPassword()) {
+            if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT COALESCE(google_confirmed_at > now() - make_interval(mins => ?), FALSE) "
+                    + "FROM parents WHERE id = ?", Boolean.class, GOOGLE_CONFIRM_MINUTES, parentId))) {
+                throw new FieldValidationException(field, GOOGLE_CONFIRM_MESSAGE);
+            }
+            return;
+        }
+        String email = account.email();
         if (loginAttempts.isLocked(LoginAttemptService.PARENT_CONFIRM, email)) {
             throw new FieldValidationException(field, "Çok fazla hatalı deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.");
         }

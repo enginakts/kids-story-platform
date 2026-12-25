@@ -25,6 +25,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/login", "/admin/login", "/register", "/forgot-password", "/reset-password",
             "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh",
             "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset",
+            "/auth/google/consent", "/api/v1/auth/google/start", "/api/v1/auth/google/finish",
             "/api/v1/account/password", "/api/v1/account/delete", "/app/profile/password", "/app/profile/delete",
             // Ödeme bildirimi (webhook) burada yok: hepsi iyzico'nun birkaç adresinden gelir, sınır gerçek bildirimleri düşürürdü
             "/app/credits", "/api/v1/payments/orders", "/payments/iyzico/callback");

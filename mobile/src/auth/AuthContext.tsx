@@ -15,6 +15,7 @@ import {
   startSession,
   type AuthResponse,
 } from '../api/client';
+import { finishGoogle } from '../api/google';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -30,6 +31,8 @@ type AuthValue = {
   status: Status;
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
+  /** Tarayıcıdaki Google girişinden dönen kodla oturum açar. */
+  finishGoogleSignIn: (code: string, secret: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -71,14 +74,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedIn');
   }, []);
 
+  const finishGoogleSignIn = useCallback(
+    async (code: string, secret: string) => {
+      await startSession(await finishGoogle(code, secret));
+      setStatus('signedIn');
+    },
+    [],
+  );
+
   const logout = useCallback(async () => {
     await endSession();
     setStatus('signedOut');
   }, []);
 
   const value = useMemo(
-    () => ({ status, login, register, logout }),
-    [status, login, register, logout],
+    () => ({ status, login, register, finishGoogleSignIn, logout }),
+    [status, login, register, finishGoogleSignIn, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

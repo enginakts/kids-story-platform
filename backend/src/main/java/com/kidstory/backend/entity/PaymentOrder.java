@@ -50,6 +50,10 @@ public class PaymentOrder extends CreatedEntity {
     @Column(name = "paid_at")
     private Instant paidAt;
 
+    /** Alınan planın bitişi; ödenmemiş siparişte null. */
+    @Column(name = "valid_until")
+    private Instant validUntil;
+
     @Column(name = "refunded_at")
     private Instant refundedAt;
 

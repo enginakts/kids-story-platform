@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Sipariş kalemi; ad, kredi ve fiyat sipariş anındaki değerlerdir. */
+/** Sipariş kalemi; ad, kredi ve fiyat sipariş anındaki değerlerdir; süre de öyle. */
 @Getter @Setter
 @Entity @Table(name = "payment_order_items")
 public class PaymentOrderItem extends IdEntity {
@@ -25,6 +25,9 @@ public class PaymentOrderItem extends IdEntity {
 
     @Column(name = "unit_price_kurus", nullable = false)
     private int unitPriceKurus;
+
+    @Column(name = "validity_months", nullable = false)
+    private int validityMonths = 12;
 
     @Column(nullable = false)
     private int quantity = 1;

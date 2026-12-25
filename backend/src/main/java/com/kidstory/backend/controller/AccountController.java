@@ -45,10 +45,12 @@ public class AccountController {
         Long id = parentId(jwt);
         ProfileService.Overview o = profile.overview(id);
         Optional<CreditWallet> wallet = billing.wallet(id);
+        Optional<BillingService.Plan> plan = billing.plan(id);
         return new AccountResponse(o.firstName(), o.lastName(), o.email(), stories.emailVerified(id), o.memberSince(),
                 o.children(), o.stories(), wallet.map(CreditWallet::getStoryCreditBalance).orElse(0),
                 wallet.map(CreditWallet::getInteractiveCreditBalance).orElse(0), checkout.mobileAvailable(),
-                !checkout.mobilePackages().isEmpty());
+                !checkout.mobilePackages().isEmpty(), plan.map(BillingService.Plan::untilText).orElse(null),
+                billing.planNotice(id).orElse(null), !plan.map(BillingService.Plan::adFree).orElse(false), o.hasPassword());
     }
 
     @PutMapping("/name")

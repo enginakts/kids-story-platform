@@ -20,7 +20,7 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly fieldErrors: Record<string, string> = {},
-    /** Plan sınırı (PLAN_LIMIT) ya da biten kredi (NO_CREDITS); krediler ekranına yönlendirilir. */
+    /** Plan sınırı (PLAN_LIMIT) ya da biten kredi (NO_CREDITS) krediler ekranına yönlendirir; PLAN_REQUIRED Keşfet'i kilitler. */
     readonly code?: string,
   ) {
     super(message);

@@ -143,6 +143,7 @@ class StorySharingTests {
         mvc.perform(api(delete(share), token)).andExpect(jsonPath("$.shareStatus").value("NONE"));
         mvc.perform(api(put(title).content("{\"title\":\"Ada ve Yıldızlar\"}"), token)).andExpect(status().isOk());
         mvc.perform(api(post(share), token)).andExpect(jsonPath("$.shareStatus").value("PENDING"));
+        TestPlans.give(jdbc, token);
         mvc.perform(api(get("/api/v1/reels"), token)).andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isEmpty());
         mvc.perform(api(put(title).content("{\"title\":\"Başka Ad\"}"), token)).andExpect(status().isConflict());
     }
@@ -187,6 +188,7 @@ class StorySharingTests {
         mvc.perform(api(delete("/api/v1/stories/" + storyId), register())).andExpect(status().isNotFound());
         mvc.perform(api(delete("/api/v1/stories/" + storyId), token)).andExpect(status().isNoContent());
         mvc.perform(api(get("/api/v1/stories/" + storyId), token)).andExpect(status().isNotFound());
+        TestPlans.give(jdbc, token);
         mvc.perform(api(get("/api/v1/reels"), token)).andExpect(jsonPath("$[?(@.id == " + storyId + ")]").isEmpty());
         assertThat(storage.load("stories/" + storyId + "/scene-1-x.png")).isEmpty();
         assertThat(credits()).isEqualTo(before);
@@ -259,7 +261,26 @@ class StorySharingTests {
         mvc.perform(get("/app/children/" + childId).session(web)).andExpect(content().string(containsString("Daha fazla masal göster")));
     }
 
-    /** Ücretsiz plan: 2 çocuk, 3 kredi. Paket alınınca sınır kalıcı artar; sınırda web krediler sayfasına gider. */
+    /** Keşfet yalnızca paket alanlara açık: akış, resim, ses ve beğeni kapalıdır; iade edilen paket erişimi kapatır. */
+    @Test
+    void discoverIsOnlyForFamiliesWithAPackage() throws Exception {
+        long storyId = published(true);
+        String story = "/api/v1/reels/" + storyId;
+        for (String path : new String[] {"/api/v1/reels", story + "/scenes/1/image", story + "/scenes/1/audio"}) {
+            mvc.perform(api(get(path), token)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PLAN_REQUIRED"));
+        }
+        mvc.perform(api(put(story + "/like"), token)).andExpect(status().isConflict());
+        // Kendi masalı ve paylaşımı etkilenmez
+        mvc.perform(api(get("/api/v1/stories/" + storyId), token)).andExpect(status().isOk()).andExpect(jsonPath("$.story.shareStatus").value("PUBLISHED"));
+
+        TestPlans.give(jdbc, token);
+        mvc.perform(api(get("/api/v1/reels"), token)).andExpect(status().isOk());
+        mvc.perform(api(put(story + "/like"), token)).andExpect(status().isOk());
+        jdbc.update("UPDATE payment_orders SET status = 'REFUNDED', refunded_at = now() WHERE parent_id = (SELECT id FROM parents WHERE email = ?)", email);
+        mvc.perform(api(get("/api/v1/reels"), token)).andExpect(status().isConflict());
+    }
+
+    /** Ücretsiz plan: 2 çocuk, 3 kredi. Paket alınınca sınır plan süresince artar; sınırda web krediler sayfasına gider. */
     @Test
     void planLimitsChildrenAndCreditsAndLeadsToCreditsPage() throws Exception {
         String child = "{\"name\":\"Can\",\"age\":5}";
@@ -273,8 +294,8 @@ class StorySharingTests {
                 .andExpect(redirectedUrl("/app/credits")).andExpect(flash().attributeExists("problem"));
 
         jdbc.update("""
-                INSERT INTO payment_orders (order_no, parent_id, channel, status, amount_kurus, currency, provider_payment_id, paid_at)
-                SELECT 'T-' || id, id, 'IYZICO', 'PAID', 25500, 'TRY', 'pay-' || id, now() FROM parents WHERE email = ?""", email);
+                INSERT INTO payment_orders (order_no, parent_id, channel, status, amount_kurus, currency, provider_payment_id, paid_at, valid_until)
+                SELECT 'T-' || id, id, 'IYZICO', 'PAID', 25500, 'TRY', 'pay-' || id, now(), now() + interval '6 months' FROM parents WHERE email = ?""", email);
         jdbc.update("""
                 INSERT INTO payment_order_items (order_id, package_id, name, story_credits, unit_price_kurus)
                 SELECT o.id, c.id, c.name, 30, 25500 FROM payment_orders o JOIN parents p ON p.id = o.parent_id, credit_packages c
@@ -362,6 +383,7 @@ class StorySharingTests {
     }
 
     private String reel(long storyId) throws Exception {
+        TestPlans.give(jdbc, token);
         String all = mvc.perform(api(get("/api/v1/reels"), token)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         return tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString((Object) JsonPath.read(all, "$[?(@.id == " + storyId + ")]"));
     }

@@ -74,6 +74,7 @@ public class PaymentOrderService {
         item.setName(pack.getName());
         item.setStoryCredits(pack.getStoryCredits());
         item.setUnitPriceKurus(pack.getPriceKurus());
+        item.setValidityMonths(pack.getValidityMonths());
         order.getItems().add(item);
 
         orders.save(order);
@@ -107,6 +108,7 @@ public class PaymentOrderService {
         order.setStatus(Status.PAID);
         order.setProviderPaymentId(paymentId);
         order.setPaidAt(Instant.now());
+        order.setValidUntil(BillingService.validUntil(order));
         event(order, PaymentEvent.Type.PAID, "Ödeme: " + paymentId);
         if (order.getParent() == null) {
             return review(order, PaymentEvent.Type.ACCOUNT_MISSING, "Hesap silinmiş, kredi verilemedi");

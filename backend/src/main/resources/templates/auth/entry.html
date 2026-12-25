@@ -22,6 +22,12 @@
                 <p class="alert alert-danger" role="alert" th:if="${param.locked}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin ya da parolanızı sıfırlayın; kayıtlı e-posta adresine bağlantı gönderdik.</p>
                 <p class="alert alert-info" role="status" th:if="${param.sessionEnded}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Güvenliğiniz için oturumunuz kapatıldı. Lütfen yeniden giriş yapın.</p>
                 <p class="alert alert-danger" role="alert" th:if="${param.suspended}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Hesabınız askıya alındı. Destek için bizimle iletişime geçin.</p>
+                <th:block th:if="${param.google}" th:switch="${param.google[0]}">
+                    <p class="alert alert-info" role="status" th:case="'iptal'"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Google ile giriş iptal edildi.</p>
+                    <p class="alert alert-info" role="status" th:case="'parola'"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Bu e-posta adresiyle açılmış bir hesap var. Lütfen e-posta ve parolanızla giriş yapın.</p>
+                    <p class="alert alert-danger" role="alert" th:case="'askida'"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Hesabınız askıya alındı. Destek için bizimle iletişime geçin.</p>
+                    <p class="alert alert-danger" role="alert" th:case="*"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Google ile giriş tamamlanamadı. Lütfen yeniden deneyin.</p>
+                </th:block>
                 <p class="alert alert-info" role="status" th:if="${param.logout}"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Çıkış yapıldı.</p>
                 <p class="alert alert-success" role="status" th:if="${param.reset}"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Parolanız değiştirildi. Yeni parolanızla giriş yapabilirsiniz.</p>
                 <form th:action="@{/login}" method="post" class="form" data-stagger>
@@ -29,6 +35,7 @@
                     <div class="field"><label for="password">Parola</label><input id="password" type="password" name="password" autocomplete="current-password" required></div>
                     <button class="btn btn-primary btn-block" type="submit">Giriş yap</button>
                 </form>
+                <div th:replace="~{fragments/google :: button('Google ile giriş yap')}"></div>
                 <p class="auth-foot"><a th:href="@{/forgot-password}">Parolamı unuttum</a> · <a th:href="@{/register}" data-turn="register">Hesap oluştur</a></p>
             </div>
             <p class="folio" aria-hidden="true">13</p>
@@ -64,11 +71,14 @@
                         <p class="hint" id="password-hint">En az 8 karakter.</p>
                         <p th:replace="~{fragments/forms :: error('password')}"></p>
                     </div>
+                    <!-- _consent: kutu işaretsizken de "hayır" gider, yoksa anlaşılmaz bir dönüşüm hatası gösterilirdi -->
+                    <input type="hidden" name="_consent" value="on">
                     <label class="check"><input type="checkbox" name="consent" value="true" required>
                         <span>18 yaşından büyük olduğumu ve çocuğum adına <a th:href="@{/kvkk}" target="_blank" rel="noopener">KVKK aydınlatma metnini</a> onayladığımı kabul ediyorum.</span></label>
                     <p th:replace="~{fragments/forms :: error('consent')}"></p>
                     <button class="btn btn-primary btn-block" type="submit">Hesap oluştur</button>
                 </form>
+                <div th:replace="~{fragments/google :: button('Google ile devam et')}"></div>
                 <p class="auth-foot">Hesabınız var mı? <a th:href="@{/login}" data-turn="login">Giriş yapın</a></p>
             </div>
             <p class="folio" aria-hidden="true">15</p>

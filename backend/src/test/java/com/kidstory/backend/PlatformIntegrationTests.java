@@ -44,7 +44,7 @@ class PlatformIntegrationTests {
         Integer tables = jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'""", Integer.class);
-        assertThat(tables).isEqualTo(41); // V11: library_images, V14: ai_usage_events, V23: paket ve sipariş tabloları, V24: billing_contacts, V26: story_reports, V27: story_likes, V30: custom_story_rejections, V35: api_key_events
+        assertThat(tables).isEqualTo(42); // V40: google_app_logins, V11: library_images, V14: ai_usage_events, V23: paket ve sipariş tabloları, V24: billing_contacts, V26: story_reports, V27: story_likes, V30: custom_story_rejections, V35: api_key_events
         assertThat(jdbc.queryForObject("SELECT count(*) FROM roles", Integer.class)).isEqualTo(3);
     }
 
@@ -74,6 +74,10 @@ class PlatformIntegrationTests {
 
     @Test
     void registrationWithoutConsentIsRejected() throws Exception {
+        mvc.perform(get("/register")).andExpect(content().string(containsString("name=\"_consent\"")));
+        mvc.perform(post("/register").with(csrf()).param("email", email()).param("password", "Parola123!")
+                        .param("firstName", "A").param("lastName", "B").param("_consent", "on"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("ebeveyn onayı gereklidir")));
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
                         {"email":"%s","password":"Parola123!","firstName":"A","lastName":"B","consent":false}
                         """.formatted(email())))

@@ -17,6 +17,17 @@ public class Parent extends CreatedEntity {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    /** false: hesap Google ile açıldı ya da eski parolası kapatıldı; ebeveyn henüz kendi parolasını belirlemedi. */
+    @Column(name = "password_set", nullable = false)
+    private boolean passwordSet = true;
+
+    /** Bağlı Google hesabının değişmeyen kimliği. */
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
+    @Column(name = "google_confirmed_at")
+    private Instant googleConfirmedAt;
+
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
 

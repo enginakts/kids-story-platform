@@ -15,6 +15,14 @@ export type Account = {
   purchasesAvailable: boolean;
   /** Gösterilecek paket var mı; satış açılmadan önce "Yakında" olarak görünürler. */
   packagesVisible: boolean;
+  /** Geçerli planın bitiş günü ("24 Mart 2027"); plan yoksa null. */
+  planUntil: string | null;
+  /** Plan bitmek üzereyse gösterilecek uyarı. */
+  planNotice: string | null;
+  /** Keşfet'te reklam gösterilir mi; yalnızca Gelişmiş Paket'te gösterilmez. */
+  discoverAds: boolean;
+  /** false: hesap Google ile açıldı, kendi parolası yok. */
+  hasPassword: boolean;
 };
 
 export const getAccount = () => api<Account>('/api/v1/account');

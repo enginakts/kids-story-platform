@@ -23,12 +23,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-        <!-- Ödeme sonucu sayfasındaki "Uygulamaya dön" düğmesi (masaldunyasi://odeme) uygulamayı öne getirir -->
+        <!-- Ödeme sonucu sayfasındaki "Uygulamaya dön" düğmesi (masaldunyasi://odeme) uygulamayı öne getirir;
+             masaldunyasi://giris tarayıcıda biten Google girişinin kodunu taşır -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="masaldunyasi" android:host="odeme" />
+            <data android:scheme="masaldunyasi" android:host="giris" />
         </intent-filter>
       </activity>
     </application>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Hesabınızı tamamlayın')}"></head>
+<body>
+<svg th:replace="~{fragments/layout :: icons}"></svg>
+<a th:replace="~{fragments/layout :: skip}"></a>
+<header th:replace="~{fragments/layout :: publicNav}"></header>
+<!-- Google ile ilk geliş: hesap ancak ebeveyn onayından sonra açılır. -->
+<main id="main" class="auth-page">
+    <section class="book-spread" data-book>
+        <div th:replace="~{fragments/layout :: bookPlate('paylasma', 'Masal kitabından bir resim: Pamuk ve dostları')}"></div>
+        <div class="book-page book-form">
+            <p class="running-head">Bir varmış, bir yokmuş</p>
+            <div class="book-copy auth-copy">
+                <h1 class="auth-title">Son bir adım kaldı</h1>
+                <p class="muted">Hesabınız <strong th:text="${email}">e-posta</strong> adresiyle açılacak. 3 masal ve 1 etkileşimli masal hediye.</p>
+                <form th:action="@{/auth/google/consent}" th:object="${form}" method="post" class="form" data-stagger novalidate>
+                    <div class="form-row">
+                        <div class="field">
+                            <label for="firstName">Ad</label>
+                            <input id="firstName" th:field="*{firstName}" maxlength="100" autocomplete="given-name" required th:attr="aria-invalid=${#fields.hasErrors('firstName')}">
+                            <p th:replace="~{fragments/forms :: error('firstName')}"></p>
+                        </div>
+                        <div class="field">
+                            <label for="lastName">Soyad</label>
+                            <input id="lastName" th:field="*{lastName}" maxlength="100" autocomplete="family-name" required th:attr="aria-invalid=${#fields.hasErrors('lastName')}">
+                            <p th:replace="~{fragments/forms :: error('lastName')}"></p>
+                        </div>
+                    </div>
+                    <!-- _consent: kutu işaretsizken de "hayır" gider, yoksa anlaşılmaz bir dönüşüm hatası gösterilirdi -->
+                    <input type="hidden" name="_consent" value="on">
+                    <label class="check"><input type="checkbox" name="consent" value="true" required>
+                        <span>18 yaşından büyük olduğumu ve çocuğum adına <a th:href="@{/kvkk}" target="_blank" rel="noopener">KVKK aydınlatma metnini</a> onayladığımı kabul ediyorum.</span></label>
+                    <p th:replace="~{fragments/forms :: error('consent')}"></p>
+                    <button class="btn btn-primary btn-block" type="submit">Hesap oluştur</button>
+                </form>
+                <p class="auth-foot"><a th:href="@{/login}">Vazgeç</a></p>
+            </div>
+            <p class="folio" aria-hidden="true">15</p>
+        </div>
+    </section>
+</main>
+</body>
+</html>

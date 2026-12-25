@@ -14,6 +14,8 @@ public interface ParentRepository extends JpaRepository<Parent, Long> {
     @EntityGraph(attributePaths = "role")
     Optional<Parent> findByEmail(String email);
 
+    Optional<Parent> findByGoogleSubject(String googleSubject);
+
     boolean existsByEmail(String email);
 
     /** Aynı anda gelen iki "çocuk ekle" isteği plan sınırını aşamasın diye hesabı kilitler. */

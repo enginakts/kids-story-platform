@@ -1,15 +1,30 @@
 package com.kidstory.backend;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.kidstory.backend.dto.ParentRegisterRequest;
-import com.kidstory.backend.entity.PaymentOrder;
 import com.kidstory.backend.entity.PaymentOrder.Channel;
+import com.kidstory.backend.entity.PaymentOrder;
 import com.kidstory.backend.exception.NotFoundException;
+import com.kidstory.backend.exception.PlanLimitException;
+import com.kidstory.backend.repository.StoryRepository;
 import com.kidstory.backend.service.AuthService;
 import com.kidstory.backend.service.BillingService;
-import com.kidstory.backend.service.PaymentOrderService;
 import com.kidstory.backend.service.PaymentOrderService.Completion;
 import com.kidstory.backend.service.PaymentOrderService.VerifiedPayment;
+import com.kidstory.backend.service.PaymentOrderService;
+import com.kidstory.backend.service.PlanExpiryJob;
 import com.kidstory.backend.service.ProfileService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,17 +34,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Sipariş ve kredi defteri: her ödeme tam bir kez kredi verir, defter toplamı her zaman cüzdanla tutar. */
 @SpringBootTest
@@ -44,8 +48,10 @@ class PaymentOrderTests {
     @Autowired PaymentOrderService payments;
     @Autowired BillingService billing;
     @Autowired AuthService auth;
+    @Autowired StoryRepository stories;
     @Autowired ProfileService profiles;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlanExpiryJob expiry;
 
     private String pack;
     private long parentId;
@@ -102,6 +108,94 @@ class PaymentOrderTests {
 
         assertThat(together(calls)).hasSize(4).containsOnly(Completion.CREDITED);
         assertThat(balance()).isEqualTo(GIFT + 20);
+    }
+
+    /** Plan bitince yalnızca paketten kalan krediler silinir; hediye krediler, Keşfet'in kapanması ve çocuk sınırı. */
+    @Test
+    void expiredPlanLosesItsUnusedCreditsButKeepsTheGift() {
+        jdbc.update("UPDATE credit_packages SET max_child_profiles = 5 WHERE code = ?", pack);
+        String no = order();
+        payments.complete(no, payment());
+        assertThat(billing.plan(parentId).orElseThrow().until()).isBetween(Instant.now().plus(Duration.ofDays(360)), Instant.now().plus(Duration.ofDays(368)));
+        assertThat(billing.childLimit(parentId)).isEqualTo(5);
+        spend();
+        assertThat(planCredits()).as("önce süreli kredi harcanır").isEqualTo(4);
+        expiry.runOnce();
+        assertThat(balance()).as("süre dolmadan silinmez").isEqualTo(GIFT + 4);
+
+        endPlan(no);
+        assertThatThrownBy(() -> billing.requirePlan(parentId)).isInstanceOf(PlanLimitException.class);
+        assertThat(billing.childLimit(parentId)).isEqualTo(2);
+        expiry.runOnce();
+        expiry.runOnce();
+        assertThat(balance()).isEqualTo(GIFT);
+        assertThat(planCredits()).isZero();
+        // Silinmiş kredi, ödeme sonradan iade edilirse borç yazılmaz; yalnızca harcanan 1 kredi geri alınır
+        payments.refund(no, "deneme");
+        assertThat(balance() - debt()).isEqualTo(GIFT - 1);
+    }
+
+    @Test
+    void expiredCreditsCannotBeSpentBeforeTheJobRuns() {
+        String no = order();
+        payments.complete(no, payment());
+        endPlan(no);
+        jdbc.update("UPDATE credit_wallets SET story_credit_balance = 5 WHERE parent_id = ?", parentId); // hediyeler bitmiş
+        jdbc.update("UPDATE credit_transactions SET story_credit_amount = 0 WHERE transaction_type = 'WELCOME_BONUS' AND wallet_id = (SELECT id FROM credit_wallets WHERE parent_id = ?)", parentId);
+        assertThatThrownBy(() -> billing.requireStoryCredit(parentId)).isInstanceOf(PlanLimitException.class);
+        assertThatThrownBy(this::spend).isInstanceOf(PlanLimitException.class);
+    }
+
+    @Test
+    void newPackageExtendsRemainingCreditsButDoesNotReviveExpiredOnes() {
+        String first = order();
+        payments.complete(first, payment());
+        String second = order();
+        payments.complete(second, payment());
+        endPlan(first);
+        expiry.runOnce();
+        assertThat(balance()).as("ilk paketin kredileri ikinciyle uzar").isEqualTo(GIFT + 10);
+
+        endPlan(second);
+        payments.complete(order(), payment()); // düzenli silme henüz çalışmadı
+        assertThat(balance()).isEqualTo(GIFT + 5);
+        assertThat(planCredits()).isEqualTo(5);
+    }
+
+    @Test
+    void failedStoryReturnsTheCreditToItsOwnSource() {
+        payments.complete(order(), payment());
+        long storyId = spend();
+        billing.refundStoryCredit(parentId, stories.findById(storyId).orElseThrow());
+        assertThat(planCredits()).isEqualTo(5);
+        assertThat(balance()).isEqualTo(GIFT + 5);
+    }
+
+    @Test
+    void parentIsWarnedInTheLastWeek() {
+        String no = order();
+        payments.complete(no, payment());
+        assertThat(billing.planNotice(parentId)).isEmpty();
+        jdbc.update("UPDATE payment_orders SET valid_until = now() + interval '3 days' WHERE order_no = ?", no);
+        assertThat(billing.planNotice(parentId).orElseThrow()).contains("kalan 5 plan krediniz silinir");
+    }
+
+    /** 1 kredi harcar; kredinin yazıldığı masalı döner. */
+    private long spend() {
+        long id = jdbc.queryForObject("""
+                INSERT INTO stories (parent_id, primary_character_id, primary_location_id, title, theme, narration_style, target_duration_minutes, total_scenes, status)
+                SELECT ?, (SELECT min(id) FROM character_bibles), (SELECT min(id) FROM location_bibles), 'Deneme', 'SHARING', 'WARM', 3, 4, 'PENDING' RETURNING id""",
+                Long.class, parentId);
+        billing.spendStoryCredit(parentId, stories.findById(id).orElseThrow());
+        return id;
+    }
+
+    private void endPlan(String no) {
+        jdbc.update("UPDATE payment_orders SET valid_until = now() - interval '1 minute' WHERE order_no = ?", no);
+    }
+
+    private int planCredits() {
+        return jdbc.queryForObject("SELECT plan_credit_balance FROM credit_wallets WHERE parent_id = ?", Integer.class, parentId);
     }
 
     @Test

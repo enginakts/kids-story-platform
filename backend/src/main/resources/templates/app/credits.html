@@ -11,11 +11,13 @@
         <div>
             <h1 class="page-title">Kredilerim</h1>
             <p class="page-lead">Her masal 1 kredidir. <strong th:if="${wallet}" th:text="'Kalan masal krediniz: ' + ${wallet.storyCreditBalance}">Kalan masal krediniz: 3</strong>
-                <span th:text="'Planınızda en çok ' + ${childLimit} + ' çocuk profili olabilir.'">En çok 2 çocuk.</span></p>
+                <span th:text="'Planınızda en çok ' + ${childLimit} + ' çocuk profili olabilir.'">En çok 2 çocuk.</span>
+                <span th:if="${planUntil}" th:text="'Planınız ' + ${planUntil} + ' gününe kadar geçerli.'">Planınız 24 Mart 2027 gününe kadar geçerli.</span></p>
         </div>
     </header>
 
     <p class="alert alert-danger" role="alert" th:if="${problem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${problem}">Hata.</span></p>
+    <p class="alert alert-info" role="status" th:if="${planNotice}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${planNotice}">Planınız bitiyor.</span></p>
     <p class="alert alert-info" role="status" th:if="${limitProblem}"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span th:text="${limitProblem}">Sınır.</span></p>
     <p class="alert alert-info" th:unless="${available}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Satış yakında. Paketleri şimdiden inceleyebilirsiniz; satın alma açılınca buradan alabilirsiniz.</span></p>
     <th:block th:if="${available}">
@@ -26,6 +28,7 @@
 
     <section aria-labelledby="packages-title" th:unless="${#lists.isEmpty(packages)}">
         <h2 id="packages-title">Kredi paketleri</h2>
+        <p>Her paket, mobil uygulamadaki Keşfet'i de açar: diğer ailelerin paylaştığı masalları okuyup dinleyebilirsiniz. Gelişmiş Paket'te Keşfet reklamsızdır.</p>
         <ul class="package-grid">
             <li class="card package" th:each="p : ${packages}">
                 <div class="package-head">
@@ -35,6 +38,8 @@
                 <p class="package-price"><strong th:text="${p.price}">255 TL</strong>
                     <s th:if="${p.listPrice}" th:text="${p.listPrice}">300 TL</s></p>
                 <p th:text="${p.storyCredits} + ' Kredi · ' + ${p.storyCredits} + ' Masal'">30 Kredi · 30 Masal</p>
+                <p class="hint" th:text="${p.validityMonths} + ' ay geçerli'">6 ay geçerli</p>
+                <p class="hint" th:text="${p.adFree} ? 'Keşfet: reklamsız' : 'Keşfet: reklamlı'">Keşfet: reklamlı</p>
                 <p class="hint" th:text="'En çok ' + ${p.maxChildProfiles} + ' çocuk profili'">En çok 5 çocuk profili</p>
                 <p class="hint" th:text="'Masal başına ' + ${p.pricePerCredit} + (${p.savings} ? ' · ' + ${p.savings} + ' tasarruf' : '')">Masal başına 8,50 TL · 45 TL tasarruf</p>
                 <button class="btn" type="button" disabled th:unless="${available}" th:attr="aria-label=${p.name} + ': yakında'">Yakında</button>
@@ -45,6 +50,7 @@
                 </form>
             </li>
         </ul>
+        <p class="hint">Süre satın aldığınız gün başlar. Süre bitince paketten kalan krediler silinir, Keşfet kapanır ve çocuk profili sınırı ücretsiz plana döner; oluşturduğunuz masallar ve ekli çocuk profilleri kalır. Süre bitmeden yeni paket alırsanız kalan kredileriniz en geç biten paketin süresine kadar geçerli olur. Kayıtta verilen hediye krediler süresizdir.</p>
         <p class="hint">Fiyatlara KDV dahildir; tek seferlik ödemedir, abonelik değildir. <span th:if="${available}">Kart bilgilerinizi iyzico'nun güvenli ödeme sayfasına girersiniz, bizde saklanmaz.</span></p>
     </section>
 

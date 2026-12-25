@@ -11,6 +11,7 @@ import com.kidstory.backend.exception.TooManyRequestsException;
 import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.service.AccountService;
 import com.kidstory.backend.service.AuthService;
+import com.kidstory.backend.service.GoogleClient;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -32,6 +33,7 @@ public class AuthPageController {
 
     private final AuthService authService;
     private final AccountService accounts;
+    private final GoogleClient google;
 
     /** Tanıtım sayfası. Oturum açmış ebeveyn uygulamanın ana ekranına (çocuk listesi) yönlenir. */
     @GetMapping("/")
@@ -64,7 +66,8 @@ public class AuthPageController {
         return entry(model, "register", new ParentRegisterRequest("", "", "", "", false));
     }
 
-    private static String entry(Model model, String mode, ParentRegisterRequest form) {
+    private String entry(Model model, String mode, ParentRegisterRequest form) {
+        model.addAttribute("googleEnabled", google.enabled());
         model.addAttribute("mode", mode);
         model.addAttribute("plateFolio", "register".equals(mode) ? "14" : "12");
         if (!model.containsAttribute("form")) {

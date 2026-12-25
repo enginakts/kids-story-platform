@@ -146,7 +146,7 @@ public class SecurityConfig {
                 .authenticationProvider(provider)
                 .addFilterBefore(new SuspendedParentFilter(activity), AuthorizationFilter.class)
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/", "/health", "/login", "/register", "/verify-email", "/kvkk", "/hesap-silme",
+                        .requestMatchers("/", "/health", "/login", "/register", "/auth/google", "/auth/google/**", "/verify-email", "/kvkk", "/hesap-silme",
                                 "/forgot-password", "/reset-password", "/css/**", "/fonts/**", "/js/**", "/img/**", "/error",
                                 "/library/images/*", "/video/**",
                                 "/nasil-calisir", "/ornek-masal", "/kahramanlar", "/mekan-ve-tema", "/guvenlik").permitAll()

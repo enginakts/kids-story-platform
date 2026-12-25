@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { Text, TextInput } from 'react-native';
+import { Linking, Platform, Text, TextInput } from 'react-native';
 import ReactTestRenderer, {
   act,
   type ReactTestRenderer as Renderer,
@@ -28,13 +28,16 @@ const navigation = {
 };
 let calls: { path: string; body: unknown }[];
 let answer: () => unknown;
+let google: boolean;
 let tree: Renderer;
 
 beforeEach(() => {
   jest.clearAllMocks();
   calls = [];
+  google = false;
   answer = () => reply(200, tokens);
   globalThis.fetch = jest.fn(async (url: string, init: { body?: string }) => {
+    if (url.endsWith('/auth/google')) return reply(200, { enabled: google });
     calls.push({
       path: url.split('/api/v1')[1],
       body: init.body ? JSON.parse(init.body) : undefined,
@@ -168,6 +171,65 @@ describe('kayıt', () => {
       },
     });
     expect(shown()).toContain('durum: signedIn');
+  });
+});
+
+describe('Google ile giriş', () => {
+  let back: (event: { url: string }) => Promise<void>;
+  let open: jest.SpyInstance;
+  beforeEach(() => {
+    Platform.OS = 'android';
+    google = true;
+    open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    jest.spyOn(Linking, 'addEventListener').mockImplementation(((
+      _: string,
+      listener: typeof back,
+    ) => {
+      back = listener;
+      return { remove: jest.fn() };
+    }) as never);
+  });
+  afterEach(() => {
+    Platform.OS = 'ios';
+    jest.restoreAllMocks();
+  });
+
+  test('sunucuda kapalıysa düğme görünmez', async () => {
+    google = false;
+    await render(LoginScreen);
+    expect(shown()).not.toContain('Google');
+  });
+
+  test('tarayıcıda açılır, dönen kod ve gizli değerle oturum açılır', async () => {
+    await render(LoginScreen);
+    answer = () => reply(200, { url: 'http://site/auth/google', secret: 's1' });
+    await press('Google ile giriş yap');
+    expect(open).toHaveBeenCalledWith('http://site/auth/google');
+
+    // Vazgeçilip dönülürse ya da ödeme bağlantısı gelirse bir şey olmaz
+    await act(async () => back({ url: 'masaldunyasi://giris' }));
+    await act(async () => back({ url: 'masaldunyasi://odeme' }));
+    expect(calls).toHaveLength(1);
+
+    answer = () => reply(200, tokens);
+    await act(async () => back({ url: 'masaldunyasi://giris?code=k-1_a' }));
+    expect(calls[1]).toEqual({
+      path: '/auth/google/finish',
+      body: { code: 'k-1_a', secret: 's1' },
+    });
+    expect(shown()).toContain('durum: signedIn');
+  });
+
+  test('istenmeden gelen kod kullanılmaz; sunucunun hatası gösterilir', async () => {
+    await render(RegisterScreen);
+    await act(async () => back({ url: 'masaldunyasi://giris?code=yabanci' }));
+    expect(calls).toHaveLength(0);
+    answer = () => reply(200, { url: 'http://site/auth/google', secret: 's1' });
+    await press('Google ile devam et');
+    answer = () => reply(400, { detail: 'Bağlantı geçersiz' });
+    await act(async () => back({ url: 'masaldunyasi://giris?code=eski' }));
+    expect(shown()).toContain('Bağlantı geçersiz');
+    expect(shown()).toContain('durum: signedOut');
   });
 });
 

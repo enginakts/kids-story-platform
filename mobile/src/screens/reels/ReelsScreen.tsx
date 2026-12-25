@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,12 +20,14 @@ import {
   Clapperboard,
   Flag,
   Heart,
+  LockKeyhole,
   Pause,
   Play,
   Sparkles,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { errorMessage } from '../../api/client';
+import { getAccount } from '../../api/account';
+import { ApiError, errorMessage } from '../../api/client';
 import {
   listReels,
   REELS_PAGE_SIZE,
@@ -39,12 +41,25 @@ import ScenePlayer from '../../media/ScenePlayer';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, night, radius, spacing, touch, type } from '../../theme';
 import { ReportDialog } from '../stories/ReaderDialogs';
+import AdPage, { STORIES_PER_AD } from './AdPage';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Page = { key: string; reel: Reel | null };
+
+/** Masalların arasına reklam sayfaları koyar; akış reklamla bitmez. */
+function withAds(reels: Reel[], ads: boolean): Page[] {
+  return reels.flatMap((reel, i) => {
+    const page: Page = { key: String(reel.id), reel };
+    return ads && i > 0 && i % STORIES_PER_AD === 0
+      ? [{ key: `reklam-${i}`, reel: null }, page]
+      : [page];
+  });
+}
 
 /**
  * Keşfet (Reels): diğer ailelerin paylaştığı, ekibimizin onayladığı masallar. Dikey kaydırınca sonraki masal,
- * yatay oklarla sahneler gezilir. Koyu zemin, masalı öne çıkarır ve gece okumasına uygundur.
+ * yatay oklarla sahneler gezilir. Yalnızca planı olan ailelere açıktır (sunucu denetler);
+ * Gelişmiş Paket dışında masalların arasına reklam girer. Koyu zemin, masalı öne çıkarır ve gece okumasına uygundur.
  */
 export default function ReelsScreen() {
   const navigation = useNavigation<Nav>();
@@ -52,6 +67,11 @@ export default function ReelsScreen() {
   const navHeight = useBottomNavHeight();
   const [reels, setReels] = useState<Reel[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Paket yoksa sunucunun açıklaması; akış yerine kilit ekranı gösterilir. */
+  const [locked, setLocked] = useState<string | null>(null);
+  const isLocked = useRef(false);
+  const [ads, setAds] = useState(true);
+  const pages = useMemo(() => withAds(reels ?? [], ads), [reels, ads]);
   const [page, setPage] = useState(0);
   const [done, setDone] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -63,13 +83,27 @@ export default function ReelsScreen() {
 
   const loadFirst = useCallback(async () => {
     try {
-      const first = await listReels(0);
+      const [first, showAds] = await Promise.all([
+        listReels(0),
+        getAccount().then(
+          a => a.discoverAds,
+          () => true,
+        ),
+      ]);
       setReels(first);
+      setAds(showAds);
       setPage(0);
       setDone(first.length < REELS_PAGE_SIZE);
       setError(null);
+      setLocked(null);
+      isLocked.current = false;
     } catch (e) {
-      setError(errorMessage(e));
+      if (e instanceof ApiError && e.code === 'PLAN_REQUIRED') {
+        setLocked(e.message);
+        isLocked.current = true;
+      } else {
+        setError(errorMessage(e));
+      }
     }
   }, []);
 
@@ -77,12 +111,13 @@ export default function ReelsScreen() {
     loadFirst();
   }, [loadFirst]);
 
-  // Başka sekmeye geçince ses durur
+  // Başka sekmeye geçince ses durur; kilitliyse dönüşte yeniden bakılır (bu arada paket alınmış olabilir)
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
+      if (isLocked.current) loadFirst();
       return () => setFocused(false);
-    }, []),
+    }, [loadFirst]),
   );
 
   const loadMore = async () => {
@@ -126,7 +161,17 @@ export default function ReelsScreen() {
   );
 
   const body =
-    reels === null ? (
+    locked !== null ? (
+      <Centered>
+        <LockKeyhole size={36} color={colors.accentSoft} />
+        <Text style={styles.emptyTitle}>Keşfet, paket alan ailelere açık</Text>
+        <Text style={styles.emptyText}>{locked}</Text>
+        <Button
+          title="Paketleri gör"
+          onPress={() => navigation.navigate('Credits')}
+        />
+      </Centered>
+    ) : reels === null ? (
       error ? (
         <Centered>
           <Text style={styles.emptyTitle}>Keşfet yüklenemedi</Text>
@@ -159,8 +204,8 @@ export default function ReelsScreen() {
       </Centered>
     ) : height > 0 ? (
       <FlatList
-        data={reels}
-        keyExtractor={r => String(r.id)}
+        data={pages}
+        keyExtractor={p => p.key}
         pagingEnabled
         showsVerticalScrollIndicator={false}
         decelerationRate="fast"
@@ -185,17 +230,24 @@ export default function ReelsScreen() {
             colors={[colors.accent]}
           />
         }
-        renderItem={({ item, index }) => (
-          <ReelPage
-            reel={item}
-            height={height}
-            active={focused && index === active}
-            near={Math.abs(index - active) <= 1}
-            onChange={update}
-            onCreate={createLike}
-            onReport={setReporting}
-          />
-        )}
+        renderItem={({ item, index }) =>
+          item.reel ? (
+            <ReelPage
+              reel={item.reel}
+              height={height}
+              active={focused && index === active}
+              near={Math.abs(index - active) <= 1}
+              onChange={update}
+              onCreate={createLike}
+              onReport={setReporting}
+            />
+          ) : (
+            <AdPage
+              height={height}
+              onPackages={() => navigation.navigate('Credits')}
+            />
+          )
+        }
         ListFooterComponent={
           loadingMore ? (
             <ActivityIndicator color={colors.accentSoft} style={styles.more} />

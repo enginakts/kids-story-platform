@@ -82,6 +82,16 @@ Masalların sesi bulut servisleriyle üretilir; ayrı bir servis kurmak gerekmez
 
 Gerçek resimler için `backend/.env` dosyasına `CLOUDFLARE_ACCOUNT_ID` ve `CLOUDFLARE_API_TOKEN` ekleyin (Cloudflare panelinde AI > Workers AI > "REST API kullan"; ücretsiz hesap yeterli). Anahtar yoksa geliştirmede düz renkli taslak resimler çizilir. Eski masallar için masal sayfasındaki "Resimleri çiz" düğmesi kullanılır.
 
+### Google ile giriş
+
+Web'de ve Android uygulamasında giriş ve kayıt ekranlarında çıkar; `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` tanımlı değilse düğme görünmez.
+
+1. [Google Cloud Console](https://console.cloud.google.com/) > **Google Auth Platform**: uygulama adı ve destek e-postasıyla kurun, kitle **Harici**. Yayımlanana kadar yalnızca **Test kullanıcıları** listesindeki adresler girebilir.
+2. **İstemciler > İstemci oluştur > Web uygulaması**. Yetkili yönlendirme URI'si: `http://localhost:8080/auth/google/callback` (canlıda `https://ALAN-ADI/auth/google/callback`). Uygulama da aynı istemciyi kullanır, ayrıca Android istemcisi gerekmez.
+3. İki değeri `backend/.env` dosyasına yazıp sunucuyu yeniden başlatın.
+
+İlk gelişte ebeveyn onayı alınmadan hesap açılmaz. Aynı e-postayla hesap varsa ona bağlanır; o hesabın e-postası hiç doğrulanmamışsa eski parolası kapatılır (adresi başkası yazmış olabilir). Google ile açılan hesapta parola yoktur: profilden belirlenebilir, hesap silme parola yerine son 10 dakikada yapılmış Google girişi ister. Uygulamada giriş telefonun tarayıcısında yapılır ve `masaldunyasi://giris` ile geri dönülür.
+
 ### Kredi satışı (iyzico)
 
 Paketler web'de `/app/credits` sayfasındadır; ödeme iyzico'nun sayfasında yapılır, kart bilgisi bize hiç gelmez. Satın alma şu üç koşul sağlanana kadar kapalıdır ve sayfada "Satış yakında" yazar:
@@ -198,6 +208,7 @@ $C start app
 | GET | `/api/v1/stories/counts` | Kayıtlı ve favori masal sayısı |
 | DELETE | `/api/v1/stories/{id}` | Masalı kalıcı olarak siler; kredi iade edilmez |
 | POST, DELETE | `/api/v1/stories/{id}/share` | Keşfet'te paylaşma isteği (`showRealName`, varsayılan `false`: ad gizli); paylaşımı kaldırma |
+| GET | `/api/v1/reels` | Keşfet akışı; yalnızca kredi paketi almış hesaplara açık, diğerlerine 409 `PLAN_REQUIRED` |
 | GET | `/api/v1/stories/latest` | Kaydedilmemiş en yeni masal (isteğe bağlı `childId`); yoksa 204 |
 | POST | `/api/v1/stories/{id}/save` | Masalı kaydeder (isteğe bağlı `title`); kaydedilmeyen masal 24 saat sonra silinir |
 | POST | `/api/v1/stories/{id}/discard` | Kaydedilmemiş masalı siler |

@@ -160,8 +160,14 @@ export default function ProfileScreen() {
               ) : null}
               <Row
                 icon={KeyRound}
-                title="Parola değiştir"
-                onPress={() => navigation.navigate('ChangePassword')}
+                title={
+                  account.hasPassword ? 'Parola değiştir' : 'Parola belirle'
+                }
+                onPress={() =>
+                  navigation.navigate('ChangePassword', {
+                    hasPassword: account.hasPassword,
+                  })
+                }
               />
             </Section>
           </>
@@ -218,7 +224,11 @@ export default function ProfileScreen() {
             variant="danger"
             title="Hesabımı sil"
             icon={<Trash2 size={18} color={colors.danger} />}
-            onPress={() => navigation.navigate('DeleteAccount')}
+            onPress={() =>
+              navigation.navigate('DeleteAccount', {
+                hasPassword: account.hasPassword,
+              })
+            }
           />
         ) : null}
       </View>

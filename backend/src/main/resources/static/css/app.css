@@ -1024,6 +1024,11 @@ body:has(.auth-page) { height: 100dvh; overflow: hidden; }
 .book-copy input:not([type="checkbox"]):not([type="radio"]) { min-height: clamp(40px, 5.4svh, 50px); }
 .book-copy .btn { min-height: clamp(42px, 5.6svh, 52px); }
 .book-copy .auth-foot { margin-top: clamp(8px, 1.6svh, 16px); }
+/* Google ile giriş: "ya da" çizgisi ve beyaz düğme (Google simgesi renkli kalır) */
+.or-line { display: flex; align-items: center; gap: var(--space-3); margin: clamp(6px, 1.4svh, 14px) 0; color: var(--ink-soft); font-size: 14px; }
+.or-line::before, .or-line::after { content: ""; flex: 1; border-top: 1px solid currentColor; opacity: 0.4; }
+.btn-google { background: #fff; }
+.btn-google svg { flex: none; }
 @media (max-height: 760px) { .book-copy .hint { display: none; } }
 
 /* Dar ekran: yalnızca form sayfası, kırmızı cilt kenarlarıyla */
@@ -1740,7 +1745,7 @@ body.story-full:has(.story-stage.is-paged) main.story-page { max-width: none; wi
 /* ---------- Kredi paketleri ---------- */
 .package-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); margin: var(--space-4) 0; padding: 0; list-style: none; }
 @media (min-width: 700px) { .package-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
-.package { display: grid; gap: var(--space-2); grid-template-rows: auto auto auto 1fr auto; }
+.package { display: grid; gap: var(--space-2); grid-template-rows: repeat(5, auto) 1fr auto; }
 .package h3, .package p { margin: 0; }
 .package-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .package-price strong { font-size: 32px; }

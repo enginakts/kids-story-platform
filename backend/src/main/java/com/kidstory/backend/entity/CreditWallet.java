@@ -22,6 +22,10 @@ public class CreditWallet extends IdEntity {
     @Column(name = "story_credit_debt", nullable = false)
     private int storyCreditDebt;
 
+    /** Bakiyenin plan bitince silinecek kısmı; kalanı (hediye, yönetici eklemesi) süresizdir. */
+    @Column(name = "plan_credit_balance", nullable = false)
+    private int planCreditBalance;
+
     @Column(name = "interactive_credit_balance", nullable = false)
     private int interactiveCreditBalance = 1;
 
@@ -41,9 +45,38 @@ public class CreditWallet extends IdEntity {
         storyCreditBalance += amount - settled;
     }
 
-    /** Geri alma bakiyeyi eksiye düşürmez; yetmeyen kısım borç olur. */
+    /** Planla gelen kredi: borçtan kalan kısmı plan süresiyle sınırlıdır. */
+    public void addPlanCredits(int amount) {
+        int before = storyCreditBalance;
+        addStoryCredits(amount);
+        planCreditBalance += storyCreditBalance - before;
+    }
+
+    /** 1 kredi harcar; önce süreli krediler gider. Plan kredisi harcandıysa true döner. */
+    public boolean spendStoryCredit() {
+        int plan = planCredits();
+        storyCreditBalance--;
+        planCreditBalance = Math.max(0, plan - 1);
+        return plan > 0;
+    }
+
+    /** Süresi biten plan kredilerini siler, silinen miktarı döner. */
+    public int expirePlanCredits() {
+        int expired = planCredits();
+        storyCreditBalance -= expired;
+        planCreditBalance = 0;
+        return expired;
+    }
+
+    /** Bakiye başka bir yoldan azaldıysa plan kredisi bakiyeden fazla sayılmaz. */
+    public int planCredits() {
+        return Math.min(planCreditBalance, storyCreditBalance);
+    }
+
+    /** Ödemesi iade edilen kredi geri alınır. Bakiye eksiye düşmez; yetmeyen kısım borç olur. */
     public void takeBackStoryCredits(int amount) {
         int taken = Math.min(storyCreditBalance, amount);
+        planCreditBalance = Math.max(0, planCredits() - taken);
         storyCreditBalance -= taken;
         storyCreditDebt += amount - taken;
     }

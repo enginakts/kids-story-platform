@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import ReactTestRenderer, {
   act,
   type ReactTestRenderer as Renderer,
@@ -59,11 +59,17 @@ const reply = (status: number, body?: unknown) => ({
   text: async () => (body === undefined ? '' : JSON.stringify(body)),
 });
 const fetchMock = jest.fn();
+let discoverAds: boolean;
 
 beforeEach(() => {
   jest.clearAllMocks();
   fetchMock.mockReset();
-  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  discoverAds = true;
+  // Hesap (reklam gösterilsin mi) ayrı yanıtlanır; fetchMock yalnızca Keşfet isteklerini görür
+  globalThis.fetch = ((url: string, init?: RequestInit) =>
+    url.endsWith('/api/v1/account')
+      ? Promise.resolve(reply(200, { discoverAds }))
+      : fetchMock(url, init)) as unknown as typeof fetch;
 });
 
 async function render() {
@@ -144,4 +150,42 @@ test('boş akışta paylaşmanın nasıl yapılacağı anlatılır', async () =>
   fetchMock.mockResolvedValue(reply(200, []));
   const tree = await render();
   expect(shown(tree)).toContain('Henüz paylaşılan masal yok');
+});
+
+const pageKeys = (tree: Renderer) =>
+  tree.root.findByType(FlatList).props.data.map((p: { key: string }) => p.key);
+
+test("reklam her 4 masalda bir gelir; Gelişmiş Paket'te hiç gelmez", async () => {
+  const reels = [1, 2, 3, 4, 5, 6, 7, 8].map(id => ({ ...reel, id }));
+  fetchMock.mockResolvedValue(reply(200, reels));
+  const withAds = await render();
+  expect(pageKeys(withAds)).toEqual(
+    '1 2 3 4 reklam-4 5 6 7 8'.split(' '), // akış reklamla bitmez
+  );
+  let ad!: Renderer;
+  await act(async () => {
+    ad = ReactTestRenderer.create(
+      withAds.root.findByType(FlatList).props.renderItem({
+        item: { key: 'reklam-4', reel: null },
+        index: 4,
+      }),
+    );
+  });
+  expect(shown(ad)).toContain('Reklam');
+  await press(ad, 'Paketleri gör');
+  expect(mockNavigate).toHaveBeenCalledWith('Credits');
+
+  discoverAds = false;
+  expect(pageKeys(await render())).toEqual('1 2 3 4 5 6 7 8'.split(' '));
+});
+
+test('paket yoksa akış yerine kilit ekranı çıkar ve paketlere götürür', async () => {
+  const detail = 'Keşfet için bir kredi paketi seçmeniz gerekir.';
+  fetchMock.mockResolvedValue(reply(409, { detail, code: 'PLAN_REQUIRED' }));
+  const tree = await render();
+  expect(shown(tree)).toContain('Keşfet, paket alan ailelere açık');
+  expect(shown(tree)).toContain(detail);
+  expect(shown(tree)).not.toContain(reel.title);
+  await press(tree, 'Paketleri gör');
+  expect(mockNavigate).toHaveBeenCalledWith('Credits');
 });
