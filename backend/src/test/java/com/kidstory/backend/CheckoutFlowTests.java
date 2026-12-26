@@ -102,17 +102,15 @@ class CheckoutFlowTests {
                 .andExpect(content().string(not(containsString("Ayşe"))));
         mvc.perform(get("/app/credits").session(session)).andExpect(content().string(containsString(no)))
                 .andExpect(content().string(containsString("gününe kadar geçerli"))).andExpect(content().string(containsString("6 ay geçerli")));
-        api(get("/api/v1/account")).andExpect(jsonPath("$.planUntil").isNotEmpty()).andExpect(jsonPath("$.planNotice").isEmpty())
-                .andExpect(jsonPath("$.discoverAds").value(true));
+        api(get("/api/v1/account")).andExpect(jsonPath("$.planUntil").isNotEmpty()).andExpect(jsonPath("$.planNotice").isEmpty());
     }
 
     @Test
-    void onlyTheAdvancedPackageRemovesDiscoverAds() throws Exception {
+    void endingPlanIsAnnounced() throws Exception {
         api(get("/api/v1/account")).andExpect(jsonPath("$.planUntil").isEmpty());
         String token = buyOnWeb("ADVANCED");
         gateway.pay(token, "P-" + token);
         back(token, false);
-        api(get("/api/v1/account")).andExpect(jsonPath("$.discoverAds").value(false));
         jdbc.update("UPDATE payment_orders SET valid_until = now() + interval '2 days' WHERE parent_id = ?", parentId);
         mvc.perform(get("/app/children").session(session)).andExpect(content().string(containsString("plan krediniz silinir")));
     }
@@ -152,8 +150,7 @@ class CheckoutFlowTests {
                 .andExpect(content().string(not(containsString("name=\"packageCode\""))));
         api(get("/api/v1/payments/packages")).andExpect(jsonPath("$.available").value(false))
                 .andExpect(jsonPath("$.packages", hasSize(3))).andExpect(jsonPath("$.packages[0].price").value("99 TL"))
-                .andExpect(jsonPath("$.packages[*].validityMonths", org.hamcrest.Matchers.contains(3, 6, 12)))
-                .andExpect(jsonPath("$.packages[*].adFree", org.hamcrest.Matchers.contains(false, false, true)));
+                .andExpect(jsonPath("$.packages[*].validityMonths", org.hamcrest.Matchers.contains(3, 6, 12)));
         api(get("/api/v1/account")).andExpect(jsonPath("$.purchasesAvailable").value(false)).andExpect(jsonPath("$.packagesVisible").value(true));
         api(post("/api/v1/payments/orders").contentType(MediaType.APPLICATION_JSON).content("{\"packageCode\":\"STARTER\"}"))
                 .andExpect(status().isConflict());

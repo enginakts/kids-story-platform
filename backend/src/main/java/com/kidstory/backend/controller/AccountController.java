@@ -50,7 +50,7 @@ public class AccountController {
                 o.children(), o.stories(), wallet.map(CreditWallet::getStoryCreditBalance).orElse(0),
                 wallet.map(CreditWallet::getInteractiveCreditBalance).orElse(0), checkout.mobileAvailable(),
                 !checkout.mobilePackages().isEmpty(), plan.map(BillingService.Plan::untilText).orElse(null),
-                billing.planNotice(id).orElse(null), !plan.map(BillingService.Plan::adFree).orElse(false), o.hasPassword());
+                billing.planNotice(id).orElse(null), o.hasPassword());
     }
 
     @PutMapping("/name")

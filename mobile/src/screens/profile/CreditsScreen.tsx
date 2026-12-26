@@ -208,7 +208,7 @@ export default function CreditsScreen({ navigation, route }: Props) {
               )}
               <Text style={styles.text}>
                 Her paket Keşfet'i de açar: diğer ailelerin paylaştığı masalları
-                okuyup dinleyebilirsiniz. Gelişmiş Paket'te Keşfet reklamsızdır.
+                okuyup dinleyebilirsiniz.
               </Text>
               {!data.available || data.account.emailVerified ? null : (
                 <Text style={styles.text}>
@@ -249,9 +249,7 @@ export default function CreditsScreen({ navigation, route }: Props) {
                     }`}
                   </Text>
                   <Text style={styles.text}>
-                    {`${p.validityMonths} ay geçerli · Keşfet ${
-                      p.adFree ? 'reklamsız' : 'reklamlı'
-                    }`}
+                    {`${p.validityMonths} ay geçerli`}
                   </Text>
                   <Text style={styles.meta}>
                     {`Masal başına ${p.pricePerCredit}${

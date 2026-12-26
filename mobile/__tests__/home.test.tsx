@@ -37,7 +37,6 @@ const account = {
   packagesVisible: false,
   planUntil: null,
   planNotice: null,
-  discoverAds: true,
   hasPassword: true,
 };
 const story = (id: number) => ({
@@ -359,7 +358,6 @@ describe('krediler', () => {
     listPrice: null,
     badge: 'En Avantajlı',
     validityMonths: 6,
-    adFree: false,
   };
   const order = (status: string) => ({
     orderNo: 'MD-1',
@@ -454,7 +452,7 @@ describe('krediler', () => {
     await screen(CreditsScreen);
     expect(shown()).toContain('Satış yakında');
     expect(shown()).toContain(pack.price);
-    expect(shown()).toContain('6 ay geçerli · Keşfet reklamlı');
+    expect(shown()).toContain('6 ay geçerli');
     expect(shown()).not.toContain(buy);
     expect(shown()).not.toContain('Telefon ve adres ekle');
     const soon = tree.root.find(

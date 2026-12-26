@@ -66,8 +66,8 @@ public class BillingService {
     /** Planın bitmesine bu kadar kala ebeveyn uyarılır. */
     static final Duration REMIND_BEFORE = Duration.ofDays(7);
 
-    /** Geçerli plan. Birden çok paket alındıysa en geç biten süre, en yüksek çocuk sınırı ve varsa reklamsızlık geçerlidir. */
-    public record Plan(Instant until, int childLimit, boolean adFree) {
+    /** Geçerli plan. Birden çok paket alındıysa en geç biten süre ve en yüksek çocuk sınırı geçerlidir. */
+    public record Plan(Instant until, int childLimit) {
 
         public String untilText() {
             return DAY.format(until);
@@ -75,8 +75,7 @@ public class BillingService {
 
         private static Optional<Plan> of(List<PaymentOrder> orders) {
             return orders.stream().map(PaymentOrder::getValidUntil).max(Comparator.naturalOrder()).map(until -> new Plan(until,
-                    packages(orders).mapToInt(CreditPackage::getMaxChildProfiles).max().orElse(0),
-                    packages(orders).anyMatch(CreditPackage::isAdFree)));
+                    packages(orders).mapToInt(CreditPackage::getMaxChildProfiles).max().orElse(0)));
         }
 
         private static Stream<CreditPackage> packages(List<PaymentOrder> orders) {

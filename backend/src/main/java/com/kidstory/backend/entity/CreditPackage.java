@@ -26,10 +26,6 @@ public class CreditPackage extends CreatedEntity {
     @Column(name = "validity_months", nullable = false)
     private int validityMonths = 12;
 
-    /** Keşfet bu pakette reklamsızdır. */
-    @Column(name = "ad_free", nullable = false)
-    private boolean adFree;
-
     @Column(name = "price_kurus", nullable = false)
     private int priceKurus;
 

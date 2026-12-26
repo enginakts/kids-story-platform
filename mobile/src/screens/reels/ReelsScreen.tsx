@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -26,7 +26,6 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getAccount } from '../../api/account';
 import { ApiError, errorMessage } from '../../api/client';
 import {
   listReels,
@@ -41,25 +40,13 @@ import ScenePlayer from '../../media/ScenePlayer';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, night, radius, spacing, touch, type } from '../../theme';
 import { ReportDialog } from '../stories/ReaderDialogs';
-import AdPage, { STORIES_PER_AD } from './AdPage';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-type Page = { key: string; reel: Reel | null };
-
-/** Masalların arasına reklam sayfaları koyar; akış reklamla bitmez. */
-function withAds(reels: Reel[], ads: boolean): Page[] {
-  return reels.flatMap((reel, i) => {
-    const page: Page = { key: String(reel.id), reel };
-    return ads && i > 0 && i % STORIES_PER_AD === 0
-      ? [{ key: `reklam-${i}`, reel: null }, page]
-      : [page];
-  });
-}
 
 /**
  * Keşfet (Reels): diğer ailelerin paylaştığı, ekibimizin onayladığı masallar. Dikey kaydırınca sonraki masal,
- * yatay oklarla sahneler gezilir. Yalnızca planı olan ailelere açıktır (sunucu denetler);
- * Gelişmiş Paket dışında masalların arasına reklam girer. Koyu zemin, masalı öne çıkarır ve gece okumasına uygundur.
+ * yatay oklarla sahneler gezilir. Yalnızca planı olan ailelere açıktır (sunucu denetler).
+ * Koyu zemin, masalı öne çıkarır ve gece okumasına uygundur.
  */
 export default function ReelsScreen() {
   const navigation = useNavigation<Nav>();
@@ -70,8 +57,6 @@ export default function ReelsScreen() {
   /** Paket yoksa sunucunun açıklaması; akış yerine kilit ekranı gösterilir. */
   const [locked, setLocked] = useState<string | null>(null);
   const isLocked = useRef(false);
-  const [ads, setAds] = useState(true);
-  const pages = useMemo(() => withAds(reels ?? [], ads), [reels, ads]);
   const [page, setPage] = useState(0);
   const [done, setDone] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -83,15 +68,8 @@ export default function ReelsScreen() {
 
   const loadFirst = useCallback(async () => {
     try {
-      const [first, showAds] = await Promise.all([
-        listReels(0),
-        getAccount().then(
-          a => a.discoverAds,
-          () => true,
-        ),
-      ]);
+      const first = await listReels(0);
       setReels(first);
-      setAds(showAds);
       setPage(0);
       setDone(first.length < REELS_PAGE_SIZE);
       setError(null);
@@ -204,8 +182,8 @@ export default function ReelsScreen() {
       </Centered>
     ) : height > 0 ? (
       <FlatList
-        data={pages}
-        keyExtractor={p => p.key}
+        data={reels}
+        keyExtractor={r => String(r.id)}
         pagingEnabled
         showsVerticalScrollIndicator={false}
         decelerationRate="fast"
@@ -230,24 +208,17 @@ export default function ReelsScreen() {
             colors={[colors.accent]}
           />
         }
-        renderItem={({ item, index }) =>
-          item.reel ? (
-            <ReelPage
-              reel={item.reel}
-              height={height}
-              active={focused && index === active}
-              near={Math.abs(index - active) <= 1}
-              onChange={update}
-              onCreate={createLike}
-              onReport={setReporting}
-            />
-          ) : (
-            <AdPage
-              height={height}
-              onPackages={() => navigation.navigate('Credits')}
-            />
-          )
-        }
+        renderItem={({ item, index }) => (
+          <ReelPage
+            reel={item}
+            height={height}
+            active={focused && index === active}
+            near={Math.abs(index - active) <= 1}
+            onChange={update}
+            onCreate={createLike}
+            onReport={setReporting}
+          />
+        )}
         ListFooterComponent={
           loadingMore ? (
             <ActivityIndicator color={colors.accentSoft} style={styles.more} />

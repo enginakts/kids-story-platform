@@ -28,7 +28,7 @@
 
     <section aria-labelledby="packages-title" th:unless="${#lists.isEmpty(packages)}">
         <h2 id="packages-title">Kredi paketleri</h2>
-        <p>Her paket, mobil uygulamadaki Keşfet'i de açar: diğer ailelerin paylaştığı masalları okuyup dinleyebilirsiniz. Gelişmiş Paket'te Keşfet reklamsızdır.</p>
+        <p>Her paket, mobil uygulamadaki Keşfet'i de açar: diğer ailelerin paylaştığı masalları okuyup dinleyebilirsiniz.</p>
         <ul class="package-grid">
             <li class="card package" th:each="p : ${packages}">
                 <div class="package-head">
@@ -39,7 +39,6 @@
                     <s th:if="${p.listPrice}" th:text="${p.listPrice}">300 TL</s></p>
                 <p th:text="${p.storyCredits} + ' Kredi · ' + ${p.storyCredits} + ' Masal'">30 Kredi · 30 Masal</p>
                 <p class="hint" th:text="${p.validityMonths} + ' ay geçerli'">6 ay geçerli</p>
-                <p class="hint" th:text="${p.adFree} ? 'Keşfet: reklamsız' : 'Keşfet: reklamlı'">Keşfet: reklamlı</p>
                 <p class="hint" th:text="'En çok ' + ${p.maxChildProfiles} + ' çocuk profili'">En çok 5 çocuk profili</p>
                 <p class="hint" th:text="'Masal başına ' + ${p.pricePerCredit} + (${p.savings} ? ' · ' + ${p.savings} + ' tasarruf' : '')">Masal başına 8,50 TL · 45 TL tasarruf</p>
                 <button class="btn" type="button" disabled th:unless="${available}" th:attr="aria-label=${p.name} + ': yakında'">Yakında</button>

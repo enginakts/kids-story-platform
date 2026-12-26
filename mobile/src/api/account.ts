@@ -19,8 +19,6 @@ export type Account = {
   planUntil: string | null;
   /** Plan bitmek üzereyse gösterilecek uyarı. */
   planNotice: string | null;
-  /** Keşfet'te reklam gösterilir mi; yalnızca Gelişmiş Paket'te gösterilmez. */
-  discoverAds: boolean;
   /** false: hesap Google ile açıldı, kendi parolası yok. */
   hasPassword: boolean;
 };

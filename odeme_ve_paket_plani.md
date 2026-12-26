@@ -67,8 +67,8 @@ Fiyat listesi: 99 TL – 255 TL – 400 TL. **1 kredi = 1 masal.**
 İlkeler:
 - **Süre:** Başlangıç 3 ay, Ekonomik 6 ay, Gelişmiş 12 ay. Süre bitince paketten kalan krediler silinir, Keşfet kapanır, çocuk sınırı ücretsiz plana döner; masallar ve ekli çocuklar kalır. Yeni paket kalan kredilerin süresini de uzatır. Hediye krediler süresizdir.
 - Etkileşimli masal kredisi **satılmaz**; özellik çıkana kadar pakette yer almaz.
-- Mobil uygulamadaki **Keşfet yalnızca paket alanlara açıktır**; hediye krediler yetmez, iade edilen ya da süresi biten paket erişimi kapatır. Başlangıç ve Ekonomik pakette Keşfet **reklamlı**, Gelişmiş pakette **reklamsızdır**. Şimdilik reklam yerinde kendi tanıtımımız çıkar; reklam ağı seçilmedi.
-- Paketler miktar, birim fiyat, süre, çocuk sınırı ve Keşfet reklamında ayrışır.
+- Mobil uygulamadaki **Keşfet yalnızca paket alanlara açıktır**; hediye krediler yetmez, iade edilen ya da süresi biten paket erişimi kapatır. Keşfet'te reklam yoktur.
+- Paketler miktar, birim fiyat, süre ve çocuk sınırında ayrışır.
 - Fiyat, üstü çizili fiyat ve rozet veritabanında durur; değiştirmek kod gerektirmez.
 - "Masal başına" ve "tasarruf" değerleri ekranda **hesaplanır**, elle yazılmaz.
 

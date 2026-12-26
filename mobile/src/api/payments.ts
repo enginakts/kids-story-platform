@@ -14,8 +14,6 @@ export type CreditPackage = {
   maxChildProfiles?: number;
   /** Satın alma gününden itibaren geçerlilik. */
   validityMonths: number;
-  /** Keşfet bu pakette reklamsızdır. */
-  adFree: boolean;
 };
 
 export type Order = {
