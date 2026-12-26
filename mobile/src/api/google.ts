@@ -4,11 +4,6 @@ import { api, type AuthResponse } from './client';
 /** Tarayıcıdaki girişten sonra uygulamaya dönüş adresi (AndroidManifest.xml'de tanımlı). */
 const RETURN_URL = 'masaldunyasi://giris';
 
-export const googleEnabled = () =>
-  api<{ enabled: boolean }>('/api/v1/auth/google', { auth: false }).then(
-    r => r.enabled,
-  );
-
 /** Google sayfasını telefonun tarayıcısında açar; dönen gizli değer sonucu alırken geri gönderilir. */
 export async function openGoogle(): Promise<string> {
   const { url, secret } = await api<{ url: string; secret: string }>(

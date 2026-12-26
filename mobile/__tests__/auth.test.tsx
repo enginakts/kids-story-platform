@@ -28,16 +28,13 @@ const navigation = {
 };
 let calls: { path: string; body: unknown }[];
 let answer: () => unknown;
-let google: boolean;
 let tree: Renderer;
 
 beforeEach(() => {
   jest.clearAllMocks();
   calls = [];
-  google = false;
   answer = () => reply(200, tokens);
   globalThis.fetch = jest.fn(async (url: string, init: { body?: string }) => {
-    if (url.endsWith('/auth/google')) return reply(200, { enabled: google });
     calls.push({
       path: url.split('/api/v1')[1],
       body: init.body ? JSON.parse(init.body) : undefined,
@@ -179,7 +176,6 @@ describe('Google ile giriş', () => {
   let open: jest.SpyInstance;
   beforeEach(() => {
     Platform.OS = 'android';
-    google = true;
     open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
     jest.spyOn(Linking, 'addEventListener').mockImplementation(((
       _: string,
@@ -194,10 +190,12 @@ describe('Google ile giriş', () => {
     jest.restoreAllMocks();
   });
 
-  test('sunucuda kapalıysa düğme görünmez', async () => {
-    google = false;
+  test('sunucuda henüz açık değilse basınca bunu söyler', async () => {
     await render(LoginScreen);
-    expect(shown()).not.toContain('Google');
+    answer = () => reply(409, { detail: 'Google ile giriş henüz açılmadı.' });
+    await press('Google ile giriş yap');
+    expect(open).not.toHaveBeenCalled();
+    expect(shown()).toContain('Google ile giriş henüz açılmadı.');
   });
 
   test('tarayıcıda açılır, dönen kod ve gizli değerle oturum açılır', async () => {

@@ -10,10 +10,6 @@ public final class GoogleRequests {
     private GoogleRequests() {
     }
 
-    /** Uygulama Google düğmesini ancak enabled ise gösterir. */
-    public record Status(boolean enabled) {
-    }
-
     /** url tarayıcıda açılır; secret uygulamada saklanır ve sonuç alınırken geri gönderilir. */
     public record AppStart(String url, String secret) {
     }

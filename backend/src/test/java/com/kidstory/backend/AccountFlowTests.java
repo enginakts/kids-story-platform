@@ -38,11 +38,14 @@ class AccountFlowTests {
     @Autowired RecordingEmailSender mail;
 
     @Test
-    void googleSignInIsHiddenWithoutKeys() throws Exception {
-        mvc.perform(get("/login")).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Google ile"))));
-        mvc.perform(get("/api/v1/auth/google")).andExpect(jsonPath("$.enabled").value(false));
-        mvc.perform(post("/api/v1/auth/google/start")).andExpect(status().isConflict());
-        mvc.perform(get("/auth/google")).andExpect(redirectedUrl("/login?google=hata"));
+    void googleButtonExplainsItIsNotOpenWithoutKeys() throws Exception {
+        mvc.perform(get("/login")).andExpect(content().string(org.hamcrest.Matchers.containsString("Google ile giriş yap")));
+        mvc.perform(get("/register")).andExpect(content().string(org.hamcrest.Matchers.containsString("Google ile devam et")));
+        mvc.perform(post("/api/v1/auth/google/start")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("henüz açılmadı")));
+        mvc.perform(get("/auth/google")).andExpect(redirectedUrl("/login?google=yakinda"));
+        mvc.perform(get("/login").param("google", "yakinda"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("henüz açılmadı")));
     }
 
     @Test

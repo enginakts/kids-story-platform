@@ -59,7 +59,7 @@ public class GoogleSignInController {
     @GetMapping
     void start(@RequestParam(required = false) String app, HttpServletRequest request, HttpServletResponse response) throws IOException {
         if (!google.enabled()) {
-            response.sendRedirect(request.getContextPath() + "/login?google=" + Reason.FAILED.code());
+            response.sendRedirect(request.getContextPath() + "/login?google=" + Reason.UNAVAILABLE.code());
             return;
         }
         Attempt attempt = new Attempt(SecureTokens.generate(), SecureTokens.generate(), SecureTokens.generate(), app);

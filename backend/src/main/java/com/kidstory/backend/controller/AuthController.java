@@ -11,6 +11,7 @@ import com.kidstory.backend.dto.VerifyEmailRequest;
 import com.kidstory.backend.entity.Parent;
 import com.kidstory.backend.entity.Role;
 import com.kidstory.backend.exception.ConflictException;
+import com.kidstory.backend.exception.GoogleSignInException;
 import com.kidstory.backend.security.AppUser;
 import com.kidstory.backend.security.JwtTokenProvider;
 import com.kidstory.backend.service.AccountService;
@@ -73,16 +74,11 @@ public class AuthController {
         return response(user.id(), user.role(), refreshTokens.issue(user.id()));
     }
 
-    @GetMapping("/google")
-    GoogleRequests.Status google() {
-        return new GoogleRequests.Status(google.enabled());
-    }
-
     /** Google girişi telefonun tarayıcısında yapılır (Google uygulama içi pencereye izin vermez); url orada açılır. */
     @PostMapping("/google/start")
     GoogleRequests.AppStart startGoogle() {
         if (!google.enabled()) {
-            throw new ConflictException("Google ile giriş şu anda kapalı");
+            throw new ConflictException(GoogleSignInException.Reason.UNAVAILABLE.message());
         }
         GoogleSignInService.AppLogin login = googleSignIn.startApp();
         return new GoogleRequests.AppStart(baseUrl + "/auth/google?app=" + login.ticket(), login.secret());

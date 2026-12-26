@@ -140,7 +140,6 @@ class GoogleSignInTests {
 
     @Test
     void appFinishesWithOneTimeCodeAndItsOwnSecret() throws Exception {
-        mvc.perform(get("/api/v1/auth/google")).andExpect(jsonPath("$.enabled").value(true));
         String started = mvc.perform(post("/api/v1/auth/google/start")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String ticket = ((String) JsonPath.read(started, "$.url")).split("app=")[1];
         String secret = JsonPath.read(started, "$.secret");

@@ -5,6 +5,7 @@ public class GoogleSignInException extends RuntimeException {
 
     public enum Reason {
         FAILED("hata", "Google ile giriş tamamlanamadı. Lütfen yeniden deneyin."),
+        UNAVAILABLE("yakinda", "Google ile giriş henüz açılmadı. Şimdilik e-posta ve parolanızla devam edebilirsiniz."),
         CANCELLED("iptal", "Google ile giriş iptal edildi."),
         PASSWORD_REQUIRED("parola", "Bu e-posta adresiyle açılmış bir hesap var. Lütfen e-posta ve parolanızla giriş yapın."),
         SUSPENDED("askida", "Hesabınız askıya alındı. Destek için bizimle iletişime geçin.");

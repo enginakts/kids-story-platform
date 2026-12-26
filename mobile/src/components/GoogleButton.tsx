@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { errorMessage } from '../api/client';
-import { googleCode, googleEnabled, openGoogle } from '../api/google';
+import { googleCode, openGoogle } from '../api/google';
 import { useAuth } from '../auth/AuthContext';
 import { colors, spacing, type } from '../theme';
 import Button from './Button';
@@ -14,11 +14,10 @@ type Props = {
 
 /**
  * Google ile giriş. Google uygulama içi pencereye izin vermediği için giriş telefonun tarayıcısında yapılır ve
- * bağlantıyla geri dönülür. Sunucuda açık değilse düğme hiç görünmez.
+ * bağlantıyla geri dönülür. Sunucuda henüz açık değilse basınca bunu söyleyen mesaj gösterilir.
  */
 export default function GoogleButton({ title, onError }: Props) {
   const { finishGoogleSignIn } = useAuth();
-  const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const secret = useRef<string | null>(null);
   const report = useRef(onError);
@@ -27,9 +26,6 @@ export default function GoogleButton({ title, onError }: Props) {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     let active = true;
-    googleEnabled()
-      .then(on => active && setEnabled(on))
-      .catch(() => {});
     const back = Linking.addEventListener('url', async ({ url }) => {
       const code = googleCode(url);
       const mine = secret.current;
@@ -50,7 +46,7 @@ export default function GoogleButton({ title, onError }: Props) {
     };
   }, [finishGoogleSignIn]);
 
-  if (!enabled) return null;
+  if (Platform.OS !== 'android') return null;
 
   const start = async () => {
     onError(null);

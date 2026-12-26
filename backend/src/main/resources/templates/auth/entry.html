@@ -24,6 +24,7 @@
                 <p class="alert alert-danger" role="alert" th:if="${param.suspended}"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Hesabınız askıya alındı. Destek için bizimle iletişime geçin.</p>
                 <th:block th:if="${param.google}" th:switch="${param.google[0]}">
                     <p class="alert alert-info" role="status" th:case="'iptal'"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Google ile giriş iptal edildi.</p>
+                    <p class="alert alert-info" role="status" th:case="'yakinda'"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Google ile giriş henüz açılmadı. Şimdilik e-posta ve parolanızla devam edebilirsiniz.</p>
                     <p class="alert alert-info" role="status" th:case="'parola'"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Bu e-posta adresiyle açılmış bir hesap var. Lütfen e-posta ve parolanızla giriş yapın.</p>
                     <p class="alert alert-danger" role="alert" th:case="'askida'"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Hesabınız askıya alındı. Destek için bizimle iletişime geçin.</p>
                     <p class="alert alert-danger" role="alert" th:case="*"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Google ile giriş tamamlanamadı. Lütfen yeniden deneyin.</p>

@@ -84,7 +84,7 @@ Gerçek resimler için `backend/.env` dosyasına `CLOUDFLARE_ACCOUNT_ID` ve `CLO
 
 ### Google ile giriş
 
-Web'de ve Android uygulamasında giriş ve kayıt ekranlarında çıkar; `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` tanımlı değilse düğme görünmez.
+Web'de ve Android uygulamasında giriş ve kayıt ekranlarında çıkar; `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` tanımlı değilse düğmeye basana girişin henüz açılmadığı söylenir.
 
 1. [Google Cloud Console](https://console.cloud.google.com/) > **Google Auth Platform**: uygulama adı ve destek e-postasıyla kurun, kitle **Harici**. Yayımlanana kadar yalnızca **Test kullanıcıları** listesindeki adresler girebilir.
 2. **İstemciler > İstemci oluştur > Web uygulaması**. Yetkili yönlendirme URI'si: `http://localhost:8080/auth/google/callback` (canlıda `https://ALAN-ADI/auth/google/callback`). Uygulama da aynı istemciyi kullanır, ayrıca Android istemcisi gerekmez.
